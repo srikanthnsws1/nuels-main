@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BriefcaseIcon } from "../icons";
 import { StaffInterviewRow } from "../interviews/MyInterviews";
+import StudentPicker from "./StudentPicker";
 import { Card, CardTitle, EmptyState, SearchBox, matchesSearch } from "./ui";
 import { useNow } from "../learn/LiveSessions";
 import { defaultSetFor, interviewSets, pickQuestions, setById } from "@/data/interviewQuestions";
-import { studyClassById } from "@/data/dailyQuiz";
 import type { AppUser } from "@/lib/auth";
 import {
   DEFAULT_MEET_LINK,
@@ -74,7 +74,6 @@ function ScheduleForm({ me, people, editing, onDone }: { me: AppUser; people: Pe
   const tomorrow = new Date(Date.now() + 86_400_000);
   tomorrow.setHours(10, 0, 0, 0);
 
-  const [find, setFind] = useState("");
   const [studentUid, setStudentUid] = useState("");
   const [mode, setMode] = useState<InterviewMode>("manual");
   const [topic, setTopic] = useState("");
@@ -116,7 +115,6 @@ function ScheduleForm({ me, people, editing, onDone }: { me: AppUser; people: Pe
   }, [defaultLink, editing, linkEdited]);
 
   const student = students.find((s) => s.uid === studentUid) ?? (editing ? { uid: editing.uid, name: editing.studentName, memberId: editing.memberId, studyClass: editing.studyClass, role: "student" } : undefined);
-  const matches = students.filter((s) => matchesSearch(find, s.name, s.memberId, s.email)).slice(0, 50);
   const pickStudent = (uid: string) => {
     setStudentUid(uid);
     const s = students.find((x) => x.uid === uid);
@@ -155,7 +153,6 @@ function ScheduleForm({ me, people, editing, onDone }: { me: AppUser; people: Pe
       setMsg(editing ? "Interview updated." : `Interview scheduled for ${student.name}. They'll see it in their dashboard under Interviews.`);
       if (!editing) {
         setStudentUid("");
-        setFind("");
         setTopic("");
         setNote("");
         setLinkEdited(false);
@@ -180,16 +177,8 @@ function ScheduleForm({ me, people, editing, onDone }: { me: AppUser; people: Pe
               {editing.studentName} {editing.memberId && <span className="font-mono text-xs text-forest-700">{editing.memberId}</span>}
             </p>
           ) : (
-            <div className="mt-1 flex gap-2">
-              <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search name or ID" aria-label="Search students" className={`${input} w-40 shrink-0`} />
-              <select value={studentUid} onChange={(e) => pickStudent(e.target.value)} aria-label="Student" className={input}>
-                <option value="">{matches.length ? `Choose (${matches.length}${matches.length === 50 ? "+" : ""})` : "No match"}</option>
-                {matches.map((s) => (
-                  <option key={s.uid} value={s.uid}>
-                    {s.name} {s.memberId ? `· ${s.memberId}` : ""} {studyClassById(s.studyClass) ? `· ${studyClassById(s.studyClass)!.label}` : ""}
-                  </option>
-                ))}
-              </select>
+            <div className="mt-1">
+              <StudentPicker students={people.length ? students : null} value={studentUid} onChange={pickStudent} />
             </div>
           )}
         </div>

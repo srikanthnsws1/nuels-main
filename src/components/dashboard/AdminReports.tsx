@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import Logo from "../Logo";
 import { ArrowLeftIcon, ArrowRightIcon, ClipboardIcon } from "../icons";
 import { rangeFor, type Period } from "./AdminQuizReports";
-import { Card, CardTitle, EmptyState, matchesSearch } from "./ui";
+import StudentPicker from "./StudentPicker";
+import { Card, CardTitle, EmptyState } from "./ui";
 import { modulesFor } from "@/data/learning";
 import { bankTitle, dayLabel, istDay, studyClassById } from "@/data/dailyQuiz";
 import { courseTitle, syllabusFor, useCatalog } from "@/lib/catalog";
@@ -351,12 +352,10 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
 
 /** Admin: pick a student and a period, and get a printable progress report. */
 export default function AdminReports({ students }: { students: ReportStudent[] | null }) {
-  const [find, setFind] = useState("");
   const [uid, setUid] = useState("");
   const [period, setPeriod] = useState<Period>("month");
   const [offset, setOffset] = useState(0);
   const list = students ?? [];
-  const matches = list.filter((s) => matchesSearch(find, s.name, s.memberId, s.email, s.institution)).slice(0, 60);
   const student = list.find((s) => s.uid === uid);
   const range = rangeFor(period, offset);
 
@@ -367,22 +366,8 @@ export default function AdminReports({ students }: { students: ReportStudent[] |
         Choose a student and a period to see their Daily Quiz results, subject-wise performance, course progress and interview feedback, then print it or save it as a PDF.
       </p>
       <div className="mt-5 grid gap-3 rounded-2xl bg-forest-50/60 p-4 print:hidden lg:grid-cols-[1fr_auto]">
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-            placeholder="Search name, ID, school"
-            aria-label="Search students"
-            className="w-full rounded-2xl border border-forest-100 bg-white px-3.5 py-2.5 text-sm sm:w-56"
-          />
-          <select value={uid} onChange={(e) => setUid(e.target.value)} aria-label="Student" className="w-full rounded-2xl border border-forest-100 bg-white px-3.5 py-2.5 text-sm">
-            <option value="">{students === null ? "Loading students…" : matches.length ? `Choose a student (${matches.length}${matches.length === 60 ? "+" : ""})` : "No match"}</option>
-            {matches.map((s) => (
-              <option key={s.uid} value={s.uid}>
-                {s.name} {s.memberId ? `· ${s.memberId}` : ""} {studyClassById(s.studyClass) ? `· ${studyClassById(s.studyClass)!.label}` : ""}
-              </option>
-            ))}
-          </select>
+        <div>
+          <StudentPicker students={students} value={uid} onChange={setUid} placeholder="Type a student's name, ID or school" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
