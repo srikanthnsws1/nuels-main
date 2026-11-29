@@ -7,8 +7,8 @@ import type { AppUser } from "@/lib/auth";
 import { allQuizGroups, bankTitle, dayLabel, groupById, istDay, quizGroups, sectionColors, sectionLetter } from "@/data/dailyQuiz";
 import { formatDuration, paperTotal, saveReward, sectionScores, useQuizAttempts, useQuizRewards, type DailyAttempt } from "@/lib/dailyQuiz";
 
-type Period = "day" | "week" | "month" | "quarter" | "half" | "year";
-const periods: { id: Period; label: string }[] = [
+export type Period = "day" | "week" | "month" | "quarter" | "half" | "year";
+export const periods: { id: Period; label: string }[] = [
   { id: "day", label: "Daily" },
   { id: "week", label: "Weekly" },
   { id: "month", label: "Monthly" },
@@ -23,7 +23,7 @@ const monthName = (m: number) => new Date(Date.UTC(2000, m, 1)).toLocaleDateStri
 const shortMonth = (m: number) => new Date(Date.UTC(2000, m, 1)).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
 
 /** First and last quiz day of a period, `offset` periods back from today, plus a label. */
-function rangeFor(period: Period, offset: number): { from: number; to: number; label: string; month?: string } {
+export function rangeFor(period: Period, offset: number): { from: number; to: number; label: string; month?: string } {
   const today = istDay();
   if (period === "day") {
     const d = today - offset;

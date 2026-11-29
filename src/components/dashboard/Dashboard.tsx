@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRightIcon, AwardIcon, BookIcon, CalendarIcon, CartIcon, CheckIcon, ClipboardIcon, ClockIcon, GraduationIcon, GridIcon, HelpIcon, InboxIcon, LockIcon, SparkIcon, StarIcon } from "../icons";
+import { ArrowRightIcon, AwardIcon, BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, CheckIcon, ClipboardIcon, ClockIcon, GraduationIcon, GridIcon, HelpIcon, InboxIcon, LockIcon, SparkIcon, StarIcon } from "../icons";
 import { CertificatesPage, SupportPage } from "./StudentExtras";
 import DailyQuiz, { QuizBanner } from "../quiz/DailyQuiz";
 import DashboardShell, { type Section } from "./DashboardShell";
@@ -16,6 +16,8 @@ import { awaitingConfirmation, coursesFor, needsScreenshot, useMyOrders } from "
 import { PaymentHistoryList, RejectedPaymentPopup } from "../PaymentHistory";
 import { LiveSessionsCard, NextSessionBanner, classesLeftToday, useNow } from "../learn/LiveSessions";
 import { useLiveSessions, type CourseSession } from "@/lib/learning";
+import { MyInterviews, interviewsWaiting } from "../interviews/MyInterviews";
+import { useMyInterviews } from "@/lib/interviews";
 
 const sections: Section[] = [
   { id: "overview", label: "Overview", icon: GridIcon },
@@ -23,6 +25,7 @@ const sections: Section[] = [
   { id: "my-courses", label: "My Courses", icon: BookIcon },
   { id: "schedule", label: "Live Sessions", icon: CalendarIcon },
   { id: "assignments", label: "Assignments", icon: ClipboardIcon },
+  { id: "interviews", label: "Interviews", icon: BriefcaseIcon },
   { id: "certificates", label: "Certificates", icon: AwardIcon },
   { id: "inbox", label: "Inbox", icon: InboxIcon },
   { id: "support", label: "Help & Support", icon: HelpIcon },
@@ -203,6 +206,7 @@ function StudentContent({ user, page, sessions }: { user: AppUser; page: string;
           {unlocked ? <EmptyState icon={ClipboardIcon} title="No assignments yet" /> : <Locked />}
         </Card>
       )}
+      {page === "interviews" && <MyInterviews user={user} />}
       {page === "certificates" && <CertificatesPage user={user} />}
       {page === "inbox" && <InboxPage user={user} />}
       {page === "support" && <SupportPage user={user} />}
@@ -265,7 +269,8 @@ export default function Dashboard() {
   const { user } = useAuth();
   const sessions = useLiveSessions(user?.enrolledCourses ?? []);
   const now = useNow(60_000);
-  const badges = { ...useMemberBadges(user), schedule: classesLeftToday(sessions, now) };
+  const { rows: interviews } = useMyInterviews(user?.uid);
+  const badges = { ...useMemberBadges(user), schedule: classesLeftToday(sessions, now), interviews: interviewsWaiting(interviews, now) };
   return (
     <DashboardShell role="student" sections={sections} sidebarCard={sidebarCard} paged badges={badges}>
       {(user, page) => <StudentContent user={user} page={page} sessions={sessions} />}

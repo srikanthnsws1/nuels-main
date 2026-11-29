@@ -109,4 +109,35 @@ body {
     border-radius: 0;
     box-shadow: none;
   }
+
+  /* Progress reports: the report alone, on A4 portrait pages. */
+  @page report {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  /* Keep only the report and the elements that contain it; drop everything else from the page flow. */
+  body:has(.print-report) *:not(:has(.print-report)):not(.print-report):not(.print-report *) {
+    display: none !important;
+  }
+  body:has(.print-report) *:has(.print-report) {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    position: static !important;
+    transform: none !important;
+  }
+  body:has(.print-report) .print-report {
+    page: report;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

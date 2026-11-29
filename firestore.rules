@@ -83,7 +83,7 @@ service cloud.firestore {
         request.auth.uid == uid
         || isAdmin()
         || resource.data.role == 'mentor'
-        || (resource.data.role == 'student' && (hasPerm('students.view') || hasPerm('learners.manage') || hasPerm('inbox.learners')))
+        || (resource.data.role == 'student' && (hasPerm('students.view') || hasPerm('learners.manage') || hasPerm('inbox.learners') || hasPerm('interviews.manage')))
         || (resource.data.role == 'employee' && hasPerm('staff.view'))
         // Inbox: employees pick admins and fellow employees to write to.
         || ((resource.data.role == 'admin' || resource.data.role == 'employee') && isEmployee())
@@ -418,6 +418,68 @@ service cloud.firestore {
     match /settings/payment {
       allow get: if signedIn();
       allow write: if isAdmin();
+    }
+    // Classes an admin has stopped ({ off: [class ids] }): read by the registration page too.
+    match /settings/classes {
+      allow get: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(['off'])
+        && request.resource.data.off is list && request.resource.data.off.size() <= 100;
+    }
+    // Default Google Meet link for new interviews.
+    match /settings/interviews {
+      allow get: if signedIn();
+      allow write: if (isAdmin() || hasPerm('interviews.manage'))
+        && request.resource.data.keys().hasOnly(['meetLink'])
+        && request.resource.data.meetLink is string && request.resource.data.meetLink.matches('https://.{5,290}');
+    }
+
+    // ---------------- Interviews ----------------
+    // Admins (and employees with "interviews.manage") schedule them. The student sees their own
+    // and hands in a mock interview's answers once it opens; the interviewer gives feedback.
+    match /interviews/{id} {
+      function manager() {
+        return isAdmin() || hasPerm('interviews.manage');
+      }
+      function isStudent() {
+        return signedIn() && resource.data.uid == request.auth.uid;
+      }
+      function isInterviewer() {
+        return signedIn() && resource.data.get('interviewerUid', '') == request.auth.uid;
+      }
+      function changes(keys) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+      }
+      function validFeedback(f) {
+        return f.keys().hasOnly(['ratings', 'result', 'comments', 'by', 'byName', 'at'])
+          && f.by == request.auth.uid
+          && f.comments is string && f.comments.size() <= 3000
+          && f.result in ['Excellent', 'Good', 'Average', 'Needs practice']
+          && f.ratings.keys().hasOnly(['communication', 'confidence', 'knowledge', 'presentation']);
+      }
+
+      allow get, list: if manager() || isStudent() || isInterviewer();
+      allow create: if manager()
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.mode in ['manual', 'auto']
+        && request.resource.data.uid is string
+        && request.resource.data.startsAt is timestamp;
+      allow delete: if manager();
+      allow update: if (manager() && request.resource.data.uid == resource.data.uid)
+        // The interviewer: marks and feedback only, which completes it.
+        || (isInterviewer() && resource.data.status != 'cancelled'
+            && changes(['feedback', 'status', 'updatedAt'])
+            && request.resource.data.status == 'completed'
+            && validFeedback(request.resource.data.feedback))
+        // The student: a mock interview's answers, once, after it opens.
+        || (isStudent() && resource.data.mode == 'auto' && resource.data.status == 'scheduled'
+            && request.time >= resource.data.startsAt
+            && changes(['answers', 'answerSeconds', 'submittedAt', 'status', 'updatedAt'])
+            && request.resource.data.status == 'submitted'
+            && request.resource.data.answers is list
+            && request.resource.data.answers.size() == resource.data.questions.size()
+            && request.resource.data.answerSeconds is list
+            && request.resource.data.answerSeconds.size() == resource.data.questions.size());
     }
 
     // ---------------- Contact page enquiries ----------------

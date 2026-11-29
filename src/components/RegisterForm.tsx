@@ -8,7 +8,8 @@ import Reveal from "./motion/Reveal";
 import AvatarPicker from "./AvatarPicker";
 import { authErrorMessage, greetingName, homeFor, register, type AppUser, type Role } from "@/lib/auth";
 import { countries, districtsByState, indianStates, syllabusOptions } from "@/data/locations";
-import { QUIZ_LANDING_KEY, studyClassGroups } from "@/data/dailyQuiz";
+import { QUIZ_LANDING_KEY } from "@/data/dailyQuiz";
+import { openClassGroups, useClassesOff } from "@/lib/classes";
 import { emailTypo } from "@/lib/unique";
 
 const passwordRules = [
@@ -38,6 +39,7 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [studyClass, setStudyClass] = useState("");
+  const classesOff = useClassesOff();
   const [institution, setInstitution] = useState("");
   const [syllabus, setSyllabus] = useState("");
   const [country, setCountry] = useState("India");
@@ -331,7 +333,7 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
               className={`${field} ${inputBorder(!!studyClassError)} ${studyClass ? "" : "text-slate-400"}`}
             >
               <option value="">Select your class or course</option>
-              {studyClassGroups.map((g) => (
+              {openClassGroups(classesOff).map((g) => (
                 <optgroup key={g.label} label={g.label} className="text-slate-700">
                   {g.options.map((o) => (
                     <option key={o.id} value={o.id} className="text-slate-700">

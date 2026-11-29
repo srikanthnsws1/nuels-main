@@ -2,8 +2,10 @@
 
 import { collection, onSnapshot, query, where, type Timestamp } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
-import { BookIcon, BriefcaseIcon, CartIcon, ClipboardIcon, GraduationIcon, GridIcon, InboxIcon, PlayIcon, SearchIcon, TicketIcon, UsersIcon } from "../icons";
+import { BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, ClipboardIcon, GraduationIcon, GridIcon, InboxIcon, PlayIcon, SearchIcon, TicketIcon, UsersIcon } from "../icons";
 import { AdminJobs } from "./AdminCompany";
+import AdminInterviews from "./AdminInterviews";
+import { AssignedInterviews } from "../interviews/MyInterviews";
 import AdminTickets, { type TicketUser } from "./AdminTickets";
 import InboxPage from "./Inbox";
 import { AssignedTicketsPage, RequestsPage } from "./Requests";
@@ -177,7 +179,7 @@ function StaffContent({ user, page }: { user: AppUser; page: string }) {
   const showStudents = can(user, "students.view");
   const needStudents = (showStudents && page === "students") || (can(user, "learners.manage") && page === "learners");
   const { students, error } = useStudents(needStudents);
-  const everyone = useEveryone(can(user, "tickets.manage") && page === "tickets");
+  const everyone = useEveryone((can(user, "tickets.manage") && page === "tickets") || (can(user, "interviews.manage") && page === "interviews"));
 
   return (
     <>
@@ -195,6 +197,8 @@ function StaffContent({ user, page }: { user: AppUser; page: string }) {
       {page === "inbox" && <InboxPage user={user} />}
       {page === "requests" && <RequestsPage user={user} />}
       {page === "assigned" && <AssignedTicketsPage user={user} />}
+      {page === "my-interviews" && <AssignedInterviews user={user} />}
+      {page === "interviews" && can(user, "interviews.manage") && <AdminInterviews me={user} people={everyone} />}
       {page === "tickets" && can(user, "tickets.manage") && <AdminTickets me={user} users={everyone} />}
       {page === "jobs" && can(user, "jobs.manage") && <AdminJobs />}
       {page === "orders" && (can(user, "payments.view") || can(user, "payments.approve")) && <OrdersCard me={user} canApprove={can(user, "payments.approve")} />}
@@ -221,6 +225,8 @@ export default function StaffDashboard() {
       ...(has("tickets.manage") ? [{ id: "tickets", label: "Tickets", icon: TicketIcon }] : []),
       { id: "assigned", label: "Assigned to me", icon: TicketIcon },
       { id: "requests", label: "Requests & Leave", icon: ClipboardIcon },
+      { id: "my-interviews", label: "My interviews", icon: CalendarIcon },
+      ...(has("interviews.manage") ? [{ id: "interviews", label: "Interviews", icon: CalendarIcon }] : []),
       ...(has("payments.view") || has("payments.approve") ? [{ id: "orders", label: "Payments", icon: CartIcon }] : []),
       ...(has("students.view") ? [{ id: "students", label: "Students", icon: GraduationIcon }] : []),
       ...(has("learners.manage") ? [{ id: "learners", label: "Learners", icon: GraduationIcon }] : []),

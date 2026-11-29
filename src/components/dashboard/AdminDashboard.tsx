@@ -2,7 +2,10 @@
 
 import { collection, doc, getDocs, onSnapshot, serverTimestamp, updateDoc, type Timestamp } from "firebase/firestore";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { AwardIcon, BookIcon, BriefcaseIcon, CartIcon, GraduationIcon, GridIcon, ImageIcon, InboxIcon, LayoutIcon, MailIcon, PlayIcon, SearchIcon, ShieldIcon, StarIcon, TicketIcon, UsersIcon } from "../icons";
+import { AwardIcon, BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, ClipboardIcon, GraduationIcon, GridIcon, ImageIcon, InboxIcon, LayoutIcon, MailIcon, PlayIcon, SearchIcon, ShieldIcon, StarIcon, TicketIcon, UsersIcon } from "../icons";
+import AdminClasses, { ClassSelect } from "./AdminClasses";
+import AdminInterviews from "./AdminInterviews";
+import AdminReports from "./AdminReports";
 import { AdminCertificates, AdminGallery, AdminJobs } from "./AdminCompany";
 import AdminEnquiries from "./AdminEnquiries";
 import AdminHomeContent from "./AdminHomeContent";
@@ -21,6 +24,8 @@ import { Card, CardTitle, EmptyState, SearchBox, StatTiles, WelcomeBanner, match
 import { studyClassById, studyClassGroups } from "@/data/dailyQuiz";
 import { authErrorMessage, greetingName, roleLabel, roles, syncLoginId, useAuth, type AppUser, type Role } from "@/lib/auth";
 import { useAdminBadges } from "@/lib/badges";
+import { useClassesOff } from "@/lib/classes";
+import { setStudyClass as saveStudyClass } from "@/lib/dailyQuiz";
 import { db } from "@/lib/firebase";
 import { passwordRules } from "@/lib/password";
 import { createAccount } from "@/lib/staff";
@@ -34,6 +39,9 @@ const sections: Section[] = [
   { id: "employees", label: "Employees", icon: BriefcaseIcon },
   { id: "payment-details", label: "Payment Details", icon: ShieldIcon },
   { id: "learners", label: "Learners", icon: GraduationIcon },
+  { id: "classes", label: "Classes", icon: BookIcon },
+  { id: "interviews", label: "Interviews", icon: CalendarIcon },
+  { id: "reports", label: "Progress Reports", icon: ClipboardIcon },
   { id: "certificates", label: "Completions & Certificates", icon: AwardIcon },
   { id: "daily-quiz", label: "Daily Quiz", icon: StarIcon },
   { id: "tickets", label: "Tickets", icon: TicketIcon },
@@ -267,6 +275,25 @@ function UsersCard({
     }
   };
 
+  const classesOff = useClassesOff();
+  // Admins can move any student to another class (e.g. Navodaya -> Class 6).
+  const changeClass = async (u: UserRow, to: string) => {
+    const c = studyClassById(to);
+    if (!c || to === u.studyClass) return;
+    if (!window.confirm(`Change ${u.name}'s class to ${c.label}?
+
+Their Daily Quiz follows the ${c.label} pattern from their next quiz.`)) return;
+    setSaving(u.uid);
+    setSaveError("");
+    try {
+      await saveStudyClass(u.uid, to);
+    } catch {
+      setSaveError("Couldn't change the class. Check your connection and Firestore rules.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
   const [passwordFor, setPasswordFor] = useState<UserRow | null>(null);
   const runAction = async (u: UserRow, action: AccountAction) => {
     if (!window.confirm(confirmText(action, u.name))) return;
@@ -438,6 +465,11 @@ function UsersCard({
                           </option>
                         ))}
                       </select>
+                      {u.role === "student" && statusOf(u) !== "removed" && (
+                        <div className="mt-1.5">
+                          <ClassSelect value={u.studyClass ?? ""} onChange={(id) => changeClass(u, id)} off={classesOff} label={`Class for ${u.name}`} disabled={saving === u.uid} placeholder="Class not set" />
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 text-right">
                       {u.uid !== me.uid && (
@@ -700,6 +732,12 @@ function AdminContent({ me, page }: { me: AppUser; page: string }) {
       {page === "learners" && <LearnersCard users={current} />}
 
       {page === "daily-quiz" && <AdminQuizReports me={me} />}
+
+      {page === "classes" && <AdminClasses students={current?.filter((u) => u.role === "student") ?? null} />}
+
+      {page === "interviews" && <AdminInterviews me={me} people={current} />}
+
+      {page === "reports" && <AdminReports students={current?.filter((u) => u.role === "student") ?? null} />}
 
       {page === "enquiries" && <AdminEnquiries me={me} />}
 

@@ -20,7 +20,6 @@ import {
   questionsFor,
   quizOpenAt,
   studyClassById,
-  studyClassGroups,
 } from "@/data/dailyQuiz";
 import type { AppUser } from "@/lib/auth";
 import {
@@ -37,6 +36,7 @@ import {
   type DailyAttempt,
   type QuizBank,
 } from "@/lib/dailyQuiz";
+import { openClassGroups, useClassesOff } from "@/lib/classes";
 
 const GRACE_MS = 5_000;
 /** Expired papers already handed in during this session (so it happens once). */
@@ -99,6 +99,7 @@ function Spinner({ label }: { label: string }) {
 
 /** Learners who registered before the class was asked choose it once; it sets their quiz pattern. */
 function ClassPicker({ user }: { user: AppUser }) {
+  const classesOff = useClassesOff();
   const [choice, setChoice] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -131,7 +132,7 @@ function ClassPicker({ user }: { user: AppUser }) {
             className="w-full rounded-2xl border border-forest-100 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-forest-300"
           >
             <option value="">Select your class or course</option>
-            {studyClassGroups.map((g) => (
+            {openClassGroups(classesOff).map((g) => (
               <optgroup key={g.label} label={g.label}>
                 {g.options.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -355,6 +356,9 @@ function LivePaper({ attempt, banks }: { attempt: DailyAttempt; banks: Record<st
 /** Dashboard page: today's paper (start, answer, result) and the learner's quiz history. */
 export default function DailyQuiz({ user }: { user: AppUser }) {
   const history = useMyQuizzes(user.uid);
+  const classesOff = useClassesOff();
+  // An admin stopped this learner's class: no new papers until it starts again.
+  const paused = !!user.studyClass && !!classesOff?.has(user.studyClass);
   const now = useNow(false);
   const day = istDay(now);
   const today = history?.find((a) => a.day === day);
@@ -392,20 +396,20 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
   useEffect(() => {
     if (landing.current === null) landing.current = takeLandingFlag();
     if (!landing.current || history === null) return;
-    const nothingToTake = !!today?.submittedAt || (!today && (!open || banks === null));
+    const nothingToTake = !!today?.submittedAt || (!today && (!open || banks === null || paused));
     if (nothingToTake) goDashboard();
     if (nothingToTake || today || !group) landing.current = false;
-  }, [history, today, open, banks, group]);
+  }, [history, today, open, banks, group, paused]);
 
   // Open time, class chosen, no paper yet: start it straight away (the timer starts now).
   useEffect(() => {
-    if (!history || today || !group || !banks || !open || starting.current) return;
+    if (!history || today || !group || !banks || !open || classesOff === null || paused || starting.current) return;
     starting.current = true;
     startQuiz(user, group, day, banks, history).catch((err) => {
       console.error("Could not start quiz", err);
       setError("Couldn't start today's quiz. Please refresh the page to try again.");
     });
-  }, [history, today, group, banks, open, day, user]);
+  }, [history, today, group, banks, open, day, user, classesOff, paused]);
 
   // A paper left open past its time (closed tab): hand it in as it stands.
   useEffect(() => {
@@ -439,8 +443,19 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
   }, [today]);
 
   let main: React.ReactNode;
-  if (history === null || (paperGroup && banks === undefined)) main = <Spinner label="Loading your daily quiz…" />;
+  if (history === null || (paperGroup && banks === undefined) || (!today && classesOff === null)) main = <Spinner label="Loading your daily quiz…" />;
   else if (!today && !group) main = <ClassPicker user={user} />;
+  else if (!today && paused)
+    main = (
+      <Card>
+        <p className="text-xs font-bold uppercase tracking-wider text-amber-700">Daily quiz paused</p>
+        <h2 className="mt-1 text-xl font-bold text-forest-950">The quiz for {studyClassById(user.studyClass)?.label ?? "your class"} is paused for now</h2>
+        <p className="mt-2 text-sm text-slate-600">
+          Nuel Smart has paused this class for a while. Your past results are safe below. If you have moved to a new class, ask us to update it, or contact
+          info@nuelsmart.com.
+        </p>
+      </Card>
+    );
   else if (today?.submittedAt && today.score === undefined) main = <Spinner label={error || "Checking your answers…"} />;
   else if (today?.submittedAt) {
     main =

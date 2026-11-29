@@ -38,13 +38,14 @@ export const permissionList = [
   { id: "inbox.office", label: "Read the admin office inbox" },
   { id: "inbox.learners", label: "Message students & tutors" },
   { id: "jobs.manage", label: "Job openings & applications" },
+  { id: "interviews.manage", label: "Schedule interviews & see all feedback" },
 ] as const;
 
 export type Permission = (typeof permissionList)[number]["id"];
 
 /** Suggested access for each designation; admins can change it per employee. */
 export const defaultPermissions: Record<(typeof designations)[number], Permission[]> = {
-  HR: ["staff.view", "students.view", "jobs.manage"],
+  HR: ["staff.view", "students.view", "jobs.manage", "interviews.manage"],
   CA: ["payments.view"],
   Cashier: ["payments.view", "payments.approve"],
   Accountant: ["payments.view"],
@@ -64,6 +65,7 @@ export const defaultPermissions: Record<(typeof designations)[number], Permissio
     "inbox.office",
     "inbox.learners",
     "jobs.manage",
+    "interviews.manage",
   ],
   "Assistant Manager": ["payments.view", "students.view", "learners.manage", "courses.manage", "staff.view"],
   Other: [],

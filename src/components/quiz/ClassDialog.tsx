@@ -3,13 +3,17 @@
 import { useState } from "react";
 import { CheckIcon } from "../icons";
 import Dialog from "../dashboard/Dialog";
-import { QUIZ_MINUTES, bankTitle, groupById, istDay, questionsFor, studyClassById, studyClassGroups } from "@/data/dailyQuiz";
+import { QUIZ_MINUTES, bankTitle, groupById, istDay, questionsFor, studyClassById } from "@/data/dailyQuiz";
 import type { AppUser } from "@/lib/auth";
 import { setStudyClass, useMyQuizzes } from "@/lib/dailyQuiz";
+import { openClassGroups, useClassesOff } from "@/lib/classes";
 
 /** Lets a learner change the class chosen at registration. The Daily Quiz follows the new class. */
 export default function ClassDialog({ user, onClose }: { user: AppUser; onClose: () => void }) {
   const current = studyClassById(user.studyClass);
+  const off = useClassesOff();
+  // Stopped classes are hidden, except the one the learner is already in.
+  const groups = openClassGroups(off && new Set([...off].filter((id) => id !== user.studyClass)));
   const [choice, setChoice] = useState(current?.id ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -80,7 +84,7 @@ export default function ClassDialog({ user, onClose }: { user: AppUser; onClose:
           className="w-full rounded-2xl border border-forest-100 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-forest-300"
         >
           <option value="">Select your class or course</option>
-          {studyClassGroups.map((g) => (
+          {groups.map((g) => (
             <optgroup key={g.label} label={g.label}>
               {g.options.map((o) => (
                 <option key={o.id} value={o.id}>
