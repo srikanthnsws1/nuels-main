@@ -1,0 +1,17 @@
+User-Agent: *
+Allow: /
+Allow: /llms.txt
+Disallow: /dashboard
+Disallow: /mentor
+Disallow: /admin
+Disallow: /staff
+Disallow: /learn
+Disallow: /cart
+Disallow: /courses/view
+Disallow: /login
+Disallow: /register
+Disallow: /signup
+Disallow: /tutor
+Disallow: /*.txt$
+
+Sitemap: https://nuelsmart.com/sitemap.xml
