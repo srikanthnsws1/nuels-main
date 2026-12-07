@@ -3,6 +3,7 @@
 import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { db } from "./firebase";
+import type { Practice } from "@/data/pet";
 import { bankIdsFor, bankTitle, groupForClass, paperSections, penaltyFor, perSectionFor, quizCode } from "@/data/dailyQuiz";
 
 /**
@@ -16,8 +17,13 @@ import { bankIdsFor, bankTitle, groupForClass, paperSections, penaltyFor, perSec
  */
 /** A question: text, options (text or "<svg …>" drawings), an optional figure drawing, and Telugu text (qt / ot) on bilingual papers. */
 export type QuizQuestion = { q: string; o: string[]; f?: string; qt?: string; ot?: string[] };
-/** Police papers: today's 1600 m and 100 m times (seconds) and long jump (metres), as entered by the learner. */
-export type PetEntry = { run1600?: number; run100?: number; jump?: number };
+/**
+ * Police papers: the two daily practice answers (running, long jump) and, optionally,
+ * today's 1600 m and 100 m times (seconds) and long jump (metres), as entered by the learner.
+ */
+export type PetEntry = { run1600?: number; run100?: number; jump?: number; runStatus?: Practice; jumpStatus?: Practice };
+/** Why the right answer is right (English / Telugu): released with the answer after submitting. */
+export type Explanation = { e?: string; et?: string };
 export type QuizBank = { id: string; title?: string; questions: QuizQuestion[] };
 export type Answers = Record<string, (number | null)[]>;
 
@@ -146,7 +152,8 @@ export function submitQuiz(attempt: DailyAttempt, answers: Answers, timeTaken: n
   const clean: Answers = Object.fromEntries(
     Object.entries(attempt.picks).map(([b, p]) => [b, p.map((_, i) => answers[b]?.[i] ?? null)]),
   );
-  const petClean = pet && Object.fromEntries(Object.entries(pet).filter(([, v]) => typeof v === "number" && Number.isFinite(v)));
+  const petClean =
+    pet && Object.fromEntries(Object.entries(pet).filter(([k, v]) => (k.endsWith("Status") ? ["yes", "no", "skip", "na"].includes(v as string) : typeof v === "number" && Number.isFinite(v))));
   return updateDoc(doc(db, "dailyQuiz", attempt.id), {
     answers: clean,
     submittedAt: serverTimestamp(),
@@ -181,6 +188,67 @@ export async function scoreQuiz(attempt: DailyAttempt) {
   if (questions > 30 && !attempt.subtotal) await updateDoc(doc(db, "dailyQuiz", attempt.id), { subtotal: Object.fromEntries(banks.slice(0, 5).map((b) => [b, points(b)])) });
   await updateDoc(doc(db, "dailyQuiz", attempt.id), { score });
   return { correct, score };
+}
+
+const explainKey = (id: string) => `nsq:ex:${id}`;
+/** "bank:n" for every question answered wrongly on a scored paper. */
+export function wrongKeys(a: DailyAttempt) {
+  if (!a.correct) return [];
+  return Object.entries(a.picks).flatMap(([b, picks]) =>
+    picks
+      .filter((_, i) => {
+        const yours = a.answers?.[b]?.[i];
+        return yours !== null && yours !== undefined && yours !== a.correct?.[b]?.[i];
+      })
+      .map((n) => `${b}:${n}`),
+  );
+}
+
+/**
+ * Explanations for the questions answered wrongly, keyed "bank:n". They're stored with the answer key, which the
+ * rules release for today's and yesterday's papers; once fetched they're kept on this device for older reviews.
+ */
+export function useExplanations(attempt: DailyAttempt | undefined) {
+  const [notes, setNotes] = useState<Record<string, Explanation>>({});
+  const id = attempt?.id ?? "";
+  const wanted = attempt ? wrongKeys(attempt).join(",") : "";
+  useEffect(() => {
+    if (!id || !wanted) return;
+    let live = true;
+    let cached: Record<string, Explanation> = {};
+    try {
+      cached = JSON.parse(localStorage.getItem(explainKey(id)) ?? "{}") as Record<string, Explanation>;
+    } catch {
+      /* ignore */
+    }
+    setNotes(cached);
+    const missing = wanted.split(",").filter((k) => !(k in cached));
+    if (!missing.length) return;
+    Promise.all(
+      missing.map(async (k) => {
+        const [bank, n] = k.split(":");
+        try {
+          const d = (await getDoc(doc(db, "quizKeys", bank, "items", n))).data();
+          return [k, { ...(typeof d?.e === "string" ? { e: d.e } : {}), ...(typeof d?.et === "string" ? { et: d.et } : {}) }] as const;
+        } catch {
+          return null; // no longer released (an older paper): leave it out
+        }
+      }),
+    ).then((rows) => {
+      if (!live) return;
+      const next = { ...cached, ...Object.fromEntries(rows.filter((r) => r !== null)) };
+      try {
+        localStorage.setItem(explainKey(id), JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      setNotes(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id, wanted]);
+  return notes;
 }
 
 /** Learners who registered before classes were asked choose theirs once; after that only an admin can change it. */

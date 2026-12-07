@@ -20,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from facts_competitive import FACTS  # noqa: E402
+from explain_competitive import FACT_EXPLAIN, explain_generated  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "banks-competitive.json")
@@ -377,6 +378,14 @@ def main():
         generated("CE-MEN", mental, 404, head=fact_rows(FACTS["CE-MEN"])),
     ]
     banks += [{"id": bid, "questions": fact_rows(items)} for bid, items in FACTS.items() if bid != "CE-MEN"]
+    # Explanations (shown in the review for wrong answers): written ones for fact rows, worked ones for templates.
+    for b in banks:
+        written = FACT_EXPLAIN.get(b["id"], [])
+        assert len(written) == len(FACTS.get(b["id"], [])), f"{b['id']}: {len(written)} explanations for {len(FACTS.get(b['id'], []))} questions"
+        for n, r in enumerate(b["questions"]):
+            ex = written[n] if n < len(written) else explain_generated(r["q"], r["a"][0])
+            assert ex, f"{b['id']} #{n}: no explanation for {r['q']}"
+            r["e"], r["et"] = ex
     for b in banks:
         qs = [r["q"] for r in b["questions"]]
         assert len(qs) == len(set(qs)), f"{b['id']} has a repeated question"

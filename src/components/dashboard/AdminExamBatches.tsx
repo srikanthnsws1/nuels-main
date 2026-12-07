@@ -2,10 +2,10 @@
 
 import { Fragment, useMemo, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, ClipboardIcon, ShieldIcon, UsersIcon } from "../icons";
-import PetProgress from "./PetProgress";
+import PetProgress, { PracticeMonitor } from "./PetProgress";
 import { Card, CardTitle, EmptyState, SearchBox, StatTiles, matchesSearch } from "./ui";
 import { dayLabel, hasPet, isExamClass, istDay, studyClassById } from "@/data/dailyQuiz";
-import { eventPassed, formatPet, genderLabel, petEvents, type ExamProfile } from "@/data/pet";
+import { eventPassed, formatPet, genderLabel, practiceLabel, type ExamProfile, type PetEvent } from "@/data/pet";
 import { marksText, subjectSummary, tally, useQuizAttempts, type DailyAttempt } from "@/lib/dailyQuiz";
 
 export type BatchStudent = {
@@ -101,10 +101,10 @@ export default function AdminExamBatches({ students }: { students: BatchStudent[
   );
   const scoredToday = done.filter((l) => l.t);
   const avgPct = scoredToday.length ? Math.round(scoredToday.reduce((x, l) => x + l.t!.pct, 0) / scoredToday.length) : null;
-  const petToday = lines.filter((l) => l.todays?.pet && Object.keys(l.todays.pet).length).length;
+  const petToday = lines.filter((l) => l.todays?.pet?.runStatus === "yes" || l.todays?.pet?.jumpStatus === "yes").length;
 
   const download = () => {
-    const head = ["Name", "Student ID", "Phone", "Batch", "Gender", "Date", "Test", "Correct", "Wrong", "Skipped", "Marks", "Out of", "Percent", "Focus subject", "1600 m", "100 m", "Long jump"];
+    const head = ["Name", "Student ID", "Phone", "Batch", "Gender", "Date", "Test", "Correct", "Wrong", "Skipped", "Marks", "Out of", "Percent", "Focus subject", "Running practice", "Long jump practice", "1600 m", "100 m", "Long jump"];
     const body = lines.map(({ s, todays, t, focus }) => [
       s.name,
       s.memberId,
@@ -120,6 +120,8 @@ export default function AdminExamBatches({ students }: { students: BatchStudent[
       t?.total,
       t ? `${t.pct}%` : "",
       focus ? `${focus.title} (${focus.pct}%)` : "",
+      hasPet(s.quizGroup) && todays?.submittedAt ? practiceLabel(todays.pet?.runStatus) : "",
+      hasPet(s.quizGroup) && todays?.submittedAt ? practiceLabel(todays.pet?.jumpStatus) : "",
       formatPet("run1600", todays?.pet?.run1600),
       formatPet("run100", todays?.pet?.run100),
       formatPet("jump", todays?.pet?.jump),
@@ -141,7 +143,7 @@ export default function AdminExamBatches({ students }: { students: BatchStudent[
           { label: "Students in batch", value: inBatch.length, icon: UsersIcon },
           { label: day === today ? "Took today's test" : "Took the test", value: `${done.length} / ${inBatch.length}`, icon: CheckIcon },
           { label: "Average marks", value: avgPct === null ? "—" : `${avgPct}%`, icon: ClipboardIcon },
-          { label: "Physical practice entered", value: petToday, icon: ShieldIcon },
+          { label: "Physical practice completed", value: petToday, icon: ShieldIcon },
         ]}
       />
       <Card id="exam-batches">
@@ -206,7 +208,7 @@ export default function AdminExamBatches({ students }: { students: BatchStudent[
             <table className="w-full min-w-[960px] text-left text-sm">
               <thead className="bg-forest-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
-                  {["Student", "Batch", day === today ? "Today's test" : "Test", "Focus subject", "Last 7 days", "1600 m", "100 m", "Long jump", ""].map((h) => (
+                  {["Student", "Batch", day === today ? "Today's test" : "Test", "Focus subject", "Last 7 days", "Running", "Long jump", ""].map((h) => (
                     <th key={h} className="px-3 py-2.5 font-semibold">
                       {h}
                     </th>
@@ -251,12 +253,32 @@ export default function AdminExamBatches({ students }: { students: BatchStudent[
                         <td className="px-3 py-2.5">
                           <WeekStrip papers={papers} day={day} />
                         </td>
-                        {petEvents.map((e) => {
-                          const v = todays?.pet?.[e.id];
-                          const ok = eventPassed(e.id, v, s.gender);
+                        {(
+                          [
+                            ["runStatus", ["run1600", "run100"]],
+                            ["jumpStatus", ["jump"]],
+                          ] as const
+                        ).map(([key, events]) => {
+                          const status = todays?.pet?.[key];
                           return (
-                            <td key={e.id} className={`px-3 py-2.5 text-xs ${ok === false ? "font-semibold text-red-600" : ok ? "font-semibold text-emerald-700" : "text-slate-400"}`}>
-                              {police ? formatPet(e.id, v) : ""}
+                            <td key={key} className="px-3 py-2.5 text-xs">
+                              {police && todays?.submittedAt ? (
+                                <>
+                                  <span className={`block font-semibold ${status === "yes" ? "text-emerald-700" : status === "no" ? "text-red-600" : "text-slate-500"}`}>{practiceLabel(status)}</span>
+                                  {events
+                                    .filter((e: PetEvent) => todays.pet?.[e] !== undefined)
+                                    .map((e: PetEvent) => {
+                                      const ok = eventPassed(e, todays.pet?.[e], s.gender);
+                                      return (
+                                        <span key={e} className={`mr-2 ${ok ? "text-emerald-700" : "text-red-600"}`}>
+                                          {formatPet(e, todays.pet?.[e])}
+                                        </span>
+                                      );
+                                    })}
+                                </>
+                              ) : (
+                                <span className="text-slate-400">{police ? "—" : ""}</span>
+                              )}
                             </td>
                           );
                         })}
@@ -273,7 +295,7 @@ export default function AdminExamBatches({ students }: { students: BatchStudent[
                       </tr>
                       {isOpen && (
                         <tr>
-                          <td colSpan={9} className="bg-forest-50/40 px-4 py-4">
+                          <td colSpan={8} className="bg-forest-50/40 px-4 py-4">
                             <StudentDetail student={s} scored={scored} police={police} />
                           </td>
                         </tr>
@@ -321,6 +343,10 @@ function StudentDetail({ student, scored, police }: { student: BatchStudent; sco
           <p className="text-xs font-bold uppercase tracking-wider text-forest-600">Physical test (PET) progress</p>
           <div className="mt-3">
             <PetProgress papers={scored} gender={student.gender} profile={student.examProfile} />
+          </div>
+          <p className="mt-5 text-xs font-bold uppercase tracking-wider text-forest-600">Daily practice, last {LOOKBACK} days</p>
+          <div className="mt-3">
+            <PracticeMonitor papers={scored} from={istDay() - LOOKBACK + 1} to={istDay()} />
           </div>
         </div>
       )}

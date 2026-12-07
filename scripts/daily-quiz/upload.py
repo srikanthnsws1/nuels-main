@@ -15,7 +15,7 @@ The script refuses to upload if an existing question was changed, removed or mov
 Writes:
     quizBanks/{id}             title + questions (no answers), readable by signed-in users
     quizKeys/{id}              answers (admins only; the rules use it to check scores)
-    quizKeys/{id}/items/{n}    one answer each, released per question after a learner submits
+    quizKeys/{id}/items/{n}    one answer each (+ explanation e / et), released per question after a learner submits
     quizPaperKeys/{group}      the group's sections, questions per section and every answer key on its paper
                                (the rules check new papers and scores against it)
 """
@@ -55,15 +55,17 @@ def load_banks():
 
 
 def build(bank):
-    """Rows -> questions [{q, o, f?, qt?, ot?}], answers [index of correct option].
+    """Rows -> questions [{q, o, f?, qt?, ot?}], answers [index of correct option], notes [{e?, et?}].
 
     A row is [q, correct, wrong, wrong, wrong], or a dict:
       {"q", "fig", "a": [correct, wrong x3]}             figure questions (fig / options may be "<svg ...>")
       {"q", "qt", "a": [...], "at": [...]}                English + Telugu: qt is the Telugu question and
                                                           at the Telugu options in the same order as a
                                                           (leave "at" out when the options are the same in both,
-                                                          e.g. numbers or English words)."""
-    questions, answers = [], []
+                                                          e.g. numbers or English words).
+    Dict rows may add "e" / "et": why the answer is right (English / Telugu), shown after submitting
+    to learners who got it wrong. They're stored with the answer, never with the question."""
+    questions, answers, notes = [], [], []
     for row in bank["questions"]:
         qt = at = None
         if isinstance(row, dict):
@@ -84,7 +86,8 @@ def build(bank):
             item["ot"] = [at[i] for i in order]
         questions.append(item)
         answers.append(order.index(0))
-    return questions, answers
+        notes.append({k: row[k] for k in ("e", "et") if isinstance(row, dict) and row.get(k)})
+    return questions, answers, notes
 
 
 def value(v):
@@ -153,7 +156,7 @@ def main(argv):
     writes = []
     keys = {}
     for bank in banks:
-        questions, answers = build(bank)
+        questions, answers, notes = build(bank)
         keys[bank["id"]] = answers
         if only and bank["id"] not in only:
             continue
@@ -169,7 +172,7 @@ def main(argv):
         doc = lambda path, fields: {"update": {"name": f"{root}/{path}", "fields": {k: value(v) for k, v in fields.items()}}}
         writes.append(doc(f"quizBanks/{bank['id']}", {"title": bank["title"], "questions": questions, "count": len(questions)}))
         writes.append(doc(f"quizKeys/{bank['id']}", {"answers": answers}))
-        writes += [doc(f"quizKeys/{bank['id']}/items/{n}", {"a": a}) for n, a in enumerate(answers)]
+        writes += [doc(f"quizKeys/{bank['id']}/items/{n}", {"a": a, **notes[n]}) for n, a in enumerate(answers)]
         print(f"{bank['id']:8} {bank['title']:46} {len(questions)} questions")
 
     # One key document per group paper, for every group whose banks are all present.

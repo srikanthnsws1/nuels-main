@@ -868,9 +868,12 @@ service cloud.firestore {
         let minutes = get(/databases/$(database)/documents/quizPaperKeys/$(d.group)).data.get('minutes', 15);
         return request.time <= d.startedAt + duration.value(minutes * 60 + 60, 's');
       }
-      // Police papers: today's 1600 m and 100 m times (seconds) and long jump (metres), each optional.
+      // Police papers: the two daily practice answers (running, long jump) and today's 1600 m and 100 m times
+      // (seconds) and long jump (metres), each optional.
       function validPet(p) {
-        return p is map && p.keys().hasOnly(['run1600', 'run100', 'jump'])
+        return p is map && p.keys().hasOnly(['run1600', 'run100', 'jump', 'runStatus', 'jumpStatus'])
+          && (!('runStatus' in p) || p.runStatus in ['yes', 'no', 'skip', 'na'])
+          && (!('jumpStatus' in p) || p.jumpStatus in ['yes', 'no', 'skip', 'na'])
           && (!('run1600' in p) || (p.run1600 is number && p.run1600 >= 120 && p.run1600 <= 3600))
           && (!('run100' in p) || (p.run100 is number && p.run100 >= 8 && p.run100 <= 60))
           && (!('jump' in p) || (p.jump is number && p.jump >= 0.5 && p.jump <= 9));

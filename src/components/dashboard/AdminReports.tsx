@@ -9,8 +9,8 @@ import StudentPicker from "./StudentPicker";
 import { Card, CardTitle, EmptyState } from "./ui";
 import { modulesFor } from "@/data/learning";
 import { bankTitle, dayLabel, isPoliceClass, istDay, penaltyFor, studyClassById } from "@/data/dailyQuiz";
-import type { ExamProfile } from "@/data/pet";
-import PetProgress from "./PetProgress";
+import { practiceQuestions, type ExamProfile } from "@/data/pet";
+import PetProgress, { PracticeMonitor, practiceStats } from "./PetProgress";
 import { courseTitle, syllabusFor, useCatalog } from "@/lib/catalog";
 import { marksText, round2, sectionStats, tally, type DailyAttempt } from "@/lib/dailyQuiz";
 import { db } from "@/lib/firebase";
@@ -204,6 +204,13 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
     if (negative && lost > 0) auto.push(`Lost ${marksText(lost)} marks to negative marking; answer only when reasonably sure.`);
     if (participation < 50) auto.push("Participation is below half of the days; aim to take the quiz every day.");
   }
+  if (police) {
+    for (const q of practiceQuestions) {
+      const st = practiceStats(inRange, q.id, range.from, range.from + daysSoFar - 1);
+      if (st.rate !== null)
+        auto.push(`${q.label} practice completed on ${st.counts.yes} of ${st.days - st.counts.na} days (${st.rate}%)${st.counts.no ? `; not completed on ${st.counts.no}` : ""}${st.counts.skip ? `; skipped ${st.counts.skip}` : ""}.`);
+    }
+  }
   if (rated.length) auto.push(`Interview rating ${ivAvg}/5 across ${rated.length} interview${rated.length === 1 ? "" : "s"}.`);
 
   return (
@@ -325,6 +332,10 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
             <h3 className="text-sm font-bold uppercase tracking-wider text-forest-700">Physical test (PET) & measurements</h3>
             <div className="mt-2">
               <PetProgress papers={inRange} gender={student.gender} profile={student.examProfile} />
+            </div>
+            <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-forest-700">Daily practice: running & long jump</h3>
+            <div className="mt-2">
+              <PracticeMonitor papers={inRange} from={range.from} to={range.from + daysSoFar - 1} />
             </div>
           </section>
         )}

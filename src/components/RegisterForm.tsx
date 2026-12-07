@@ -42,7 +42,7 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
   const [studyClass, setStudyClass] = useState("");
   const [exam, setExam] = useState<ExamDetails>(emptyExamDetails);
   const police = role === "student" && isPoliceClass(studyClass);
-  const examBad = police && Object.keys(examProfileErrors(exam)).length > 0;
+  const examBad = police && Object.keys(examProfileErrors(exam, "register")).length > 0;
   const classesOff = useClassesOff();
   const [institution, setInstitution] = useState("");
   const [syllabus, setSyllabus] = useState("");
@@ -360,7 +360,7 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
         )}
 
         {/* AP Police SI / Constable: gender and physical details (PET targets, reports) */}
-        {police && <ExamProfileFields value={exam} onChange={setExam} showErrors={submitted} field={field} />}
+        {police && <ExamProfileFields value={exam} onChange={setExam} showErrors={submitted} field={field} mode="register" />}
 
         {/* Education */}
         <div className="grid gap-4 sm:grid-cols-2">

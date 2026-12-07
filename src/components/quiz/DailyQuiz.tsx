@@ -13,6 +13,7 @@ import {
   OPEN_MINUTE,
   QUIZ_LANDING_KEY,
   bankTitle,
+  dayToDate,
   groupById,
   hasPet,
   minutesFor,
@@ -43,8 +44,9 @@ import {
   type PetEntry,
   type QuizBank,
 } from "@/lib/dailyQuiz";
-import ExamProfileFields, { cleanExamProfile, examProfileErrors, type ExamDetails } from "../ExamProfileFields";
-import { PetCard } from "./PetCard";
+import ExamProfileFields, { cleanExamProfile, examProfileComplete, examProfileErrors, type ExamDetails } from "../ExamProfileFields";
+import { PetCard, practiceAnswered } from "./PetCard";
+import { practiceQuestions, type PracticeKey } from "@/data/pet";
 import { openClassGroups, useClassesOff } from "@/lib/classes";
 
 const GRACE_MS = 5_000;
@@ -324,9 +326,25 @@ function ResultCard({ attempt, onView }: { attempt: DailyAttempt; onView: () => 
  * The quiz being answered: timer, answers kept on this device. Without negative marking every question must be
  * answered before submitting; with it, questions may be skipped (a skipped question costs nothing).
  */
-function LivePaper({ attempt, banks, gender }: { attempt: DailyAttempt; banks: Record<string, QuizBank>; gender?: string }) {
+function LivePaper({
+  attempt,
+  banks,
+  gender,
+  monthNa = [],
+}: {
+  attempt: DailyAttempt;
+  banks: Record<string, QuizBank>;
+  gender?: string;
+  /** Practice answered "Not for this month" on an earlier paper this month: chosen again to start with. */
+  monthNa?: PracticeKey[];
+}) {
   const [answers, setAnswers] = useState<Answers>(() => readDraft(attempt.id));
-  const [pet, setPet] = useState<PetEntry>(() => readPet(attempt.id));
+  const [pet, setPet] = useState<PetEntry>(() => {
+    const saved = readPet(attempt.id);
+    for (const k of monthNa) if (!saved[k]) saved[k] = "na";
+    return saved;
+  });
+  const [practiceMissing, setPracticeMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const sent = useRef(false);
@@ -351,11 +369,18 @@ function LivePaper({ attempt, banks, gender }: { attempt: DailyAttempt; banks: R
   const changePet = (p: PetEntry) => {
     setPet(p);
     savePet(attempt.id, p);
+    if (practiceMissing && practiceAnswered(p)) setError("");
   };
 
   const send = useCallback(
     async (auto: boolean) => {
       if (sent.current) return;
+      if (!auto && withPet && !practiceAnswered(pet)) {
+        setPracticeMissing(true);
+        setError("Please answer the two physical practice questions at the top.");
+        document.querySelector('[aria-label="Today\'s physical practice"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       if (!auto && answered < total && !window.confirm(`You have ${total - answered} unanswered question(s). They get 0 marks. Submit now?`)) return;
       sent.current = true;
       setBusy(true);
@@ -395,7 +420,7 @@ function LivePaper({ attempt, banks, gender }: { attempt: DailyAttempt; banks: R
           </>
         )}
       </p>
-      {withPet && <PetCard value={pet} onChange={changePet} gender={gender} disabled={busy} />}
+      {withPet && <PetCard value={pet} onChange={changePet} gender={gender} disabled={busy} showMissing={practiceMissing && !practiceAnswered(pet)} />}
       <QuizPaper attempt={attempt} banks={banks} answers={answers} review={false} timeLeft={timeLeft} onPick={busy ? undefined : pick} />
 
       {/* sticky submit bar */}
@@ -428,8 +453,11 @@ function LivePaper({ attempt, banks, gender }: { attempt: DailyAttempt; banks: R
   );
 }
 
-/** SI / Constable learners without a gender on file (e.g. moved to the class later) fill in the profile once. */
-function PoliceProfileSetup({ user }: { user: AppUser }) {
+/**
+ * SI / Constable learners complete their profile once before the first test (registration only asks gender, date of
+ * birth and the post); later it can be updated from the Daily Quiz page (onClose given).
+ */
+function PoliceProfileSetup({ user, onClose }: { user: AppUser; onClose?: () => void }) {
   const [exam, setExam] = useState<ExamDetails>(() => ({ gender: user.gender ?? "", profile: { post: "civil", ...user.examProfile } }));
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -441,6 +469,10 @@ function PoliceProfileSetup({ user }: { user: AppUser }) {
     setError("");
     try {
       await saveExamProfile(user.uid, exam.gender, cleanExamProfile(exam.profile, exam.gender));
+      if (onClose) {
+        setSaving(false);
+        onClose();
+      }
     } catch (err) {
       console.error("Could not save profile", err);
       setError("Couldn't save. Please check your connection and try again.");
@@ -449,9 +481,13 @@ function PoliceProfileSetup({ user }: { user: AppUser }) {
   };
   return (
     <Card>
-      <p className="text-xs font-bold uppercase tracking-wider text-forest-600">Daily test · one-time setup</p>
-      <h2 className="mt-1 text-xl font-bold text-forest-950 sm:text-2xl">Complete your police aspirant profile</h2>
-      <p className="mt-1 mb-5 text-sm text-slate-600">Your physical test targets depend on your gender. Fill this in once and today&apos;s test starts right after.</p>
+      <p className="text-xs font-bold uppercase tracking-wider text-forest-600">{onClose ? "My profile" : "Daily test · one-time setup"}</p>
+      <h2 className="mt-1 text-xl font-bold text-forest-950 sm:text-2xl">{onClose ? "Update your police aspirant profile" : "Complete your police aspirant profile"}</h2>
+      <p className="mt-1 mb-5 text-sm text-slate-600">
+        {onClose
+          ? "Keep your height and weight up to date; your progress report uses them."
+          : "Your physical test targets and progress report use these details. Fill this in once and today's test starts right after."}
+      </p>
       <ExamProfileFields
         value={exam}
         onChange={setExam}
@@ -459,14 +495,21 @@ function PoliceProfileSetup({ user }: { user: AppUser }) {
         field="w-full rounded-2xl border bg-white px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400"
       />
       {error && <p className="mt-3 text-sm font-medium text-red-600">{error}</p>}
-      <button
-        type="button"
-        onClick={save}
-        disabled={saving}
-        className="mt-5 inline-flex items-center gap-2 rounded-full bg-forest-700 px-6 py-3 text-sm font-semibold text-white hover:bg-forest-600 disabled:opacity-60"
-      >
-        {saving ? "Saving…" : "Save and start"} {!saving && <ArrowRightIcon className="h-4 w-4" />}
-      </button>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-full bg-forest-700 px-6 py-3 text-sm font-semibold text-white hover:bg-forest-600 disabled:opacity-60"
+        >
+          {saving ? "Saving…" : onClose ? "Save profile" : "Save and start"} {!saving && !onClose && <ArrowRightIcon className="h-4 w-4" />}
+        </button>
+        {onClose && (
+          <button type="button" onClick={onClose} className="rounded-full border border-forest-200 px-6 py-3 text-sm font-semibold text-forest-700 hover:bg-forest-50">
+            Cancel
+          </button>
+        )}
+      </div>
     </Card>
   );
 }
@@ -482,8 +525,15 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
   const today = history?.find((a) => a.day === day);
   // A class chosen at registration (or once here) sets the group; older accounts choose a class first.
   const group = user.studyClass && groupById(user.quizGroup) && !groupById(user.quizGroup)?.legacy ? user.quizGroup : undefined;
-  // Police classes need the gender (PET standards) before the first paper.
-  const needsProfile = !!group && hasPet(group) && !user.gender;
+  // Police classes complete the profile (gender for PET standards, height, community…) before the first paper.
+  const police = !!group && hasPet(group);
+  const needsProfile = police && (!user.gender || !examProfileComplete(user.examProfile));
+  const [editingProfile, setEditingProfile] = useState(false);
+  // Practice answered "Not for this month" on an earlier paper this month stays chosen until the month ends.
+  const month = (d: number) => `${dayToDate(d).getUTCFullYear()}-${dayToDate(d).getUTCMonth()}`;
+  const monthNa = practiceQuestions
+    .map((q) => q.id)
+    .filter((k) => history?.some((a) => a.day !== day && month(a.day) === month(day) && a.pet?.[k] === "na"));
   const [banks, setBanks] = useState<Record<string, QuizBank> | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [showResult, setShowResult] = useState(false);
@@ -592,7 +642,7 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
       ) : (
         <AlreadyTaken attempt={today} onReview={() => setReviewing(true)} />
       );
-  } else if (today && banks) main = <LivePaper key={today.id} attempt={today} banks={banks} gender={user.gender} />;
+  } else if (today && banks) main = <LivePaper key={today.id} attempt={today} banks={banks} gender={user.gender} monthNa={monthNa} />;
   else if (!open) main = <Closed now={now} />;
   else if (banks === null)
     main = (
@@ -618,6 +668,20 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
           }}
         />}
       {!today && group && !open && <PaperGuide group={group} />}
+      {police && !needsProfile && !live &&
+        (editingProfile ? (
+          <PoliceProfileSetup user={user} onClose={() => setEditingProfile(false)} />
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-forest-100 bg-white px-4 py-3 text-sm">
+            <span className="text-slate-600">
+              <span className="font-semibold text-forest-950">Police aspirant profile</span> · height {user.examProfile?.heightCm ?? "—"} cm
+              {user.examProfile?.weightKg ? ` · weight ${user.examProfile.weightKg} kg` : ""}
+            </span>
+            <button type="button" onClick={() => setEditingProfile(true)} className="rounded-full border border-forest-200 px-4 py-1.5 text-xs font-semibold text-forest-700 hover:bg-forest-50">
+              Update profile
+            </button>
+          </div>
+        ))}
       {!live && history && history.some((a) => a.submittedAt) && <QuizHistory attempts={history.filter((a) => a.submittedAt)} />}
     </div>
   );

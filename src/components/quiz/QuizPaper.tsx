@@ -4,7 +4,7 @@ import Logo from "../Logo";
 import { CheckIcon, ClockIcon, CloseIcon, StarIcon } from "../icons";
 import { OptionContent, QuizFigure, isFigure } from "./QuizFigure";
 import { CLOSE_LABEL, OPEN_LABEL, bankIdsFor, dayLabel, groupById, minutesFor, paperSections, penaltyLabel, perSectionFor, questionsFor } from "@/data/dailyQuiz";
-import { marksText, paperTotal, tally, type Answers, type DailyAttempt, type QuizBank } from "@/lib/dailyQuiz";
+import { marksText, paperTotal, tally, useExplanations, type Answers, type DailyAttempt, type Explanation, type QuizBank } from "@/lib/dailyQuiz";
 import { PetSummary } from "./PetCard";
 
 const letters = ["a", "b", "c", "d"];
@@ -132,6 +132,7 @@ function QuestionRow({
   sectionColor,
   pictures,
   onPick,
+  explain,
 }: {
   no: number;
   /** Drawing shown under the question (Navodaya figure questions). */
@@ -149,6 +150,8 @@ function QuestionRow({
   /** Classes 1–3: bigger text so the picture (emoji) questions are easy to see. */
   pictures?: boolean;
   onPick?: (option: number) => void;
+  /** Shown under a wrong answer in the review. */
+  explain?: Explanation;
 }) {
   const answered = chosen !== null && chosen !== undefined;
   const right = review && answered && chosen === correct;
@@ -239,7 +242,25 @@ function QuestionRow({
           </>
         )}
       </div>
+      {review && answered && !right && correct !== undefined && explain?.e && <ExplanationNote explain={explain} letter={letters[correct]} telugu={!!textTe} className="xl:col-span-3" />}
     </li>
+  );
+}
+
+/** Why the right answer is right, under a question answered wrongly. */
+export function ExplanationNote({ explain, letter, telugu, className = "" }: { explain: Explanation; letter: string; telugu: boolean; className?: string }) {
+  return (
+    <div className={`rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-950 ${className}`}>
+      <p>
+        <span className="font-bold">Why {letter}) is correct: </span>
+        {explain.e}
+      </p>
+      {telugu && explain.et && (
+        <p lang="te" className="mt-1 text-amber-900">
+          {explain.et}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -266,6 +287,7 @@ export default function QuizPaper({
   const total = paperTotal(attempt);
   const sections = paperSections(attempt.group, Object.keys(attempt.picks));
   const marks = review && attempt.score !== undefined ? marksText(tally(attempt).marks) : "--";
+  const notes = useExplanations(review ? attempt : undefined);
   let no = 0;
   return (
     <div className="space-y-4">
@@ -359,6 +381,7 @@ export default function QuizPaper({
                         sectionColor={sec.color}
                         pictures={group?.pictures}
                         onPick={onPick ? (opt) => onPick(bankId, i, opt) : undefined}
+                        explain={notes[`${bankId}:${n}`]}
                       />
                     );
                   })}

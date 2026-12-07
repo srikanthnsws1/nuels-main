@@ -6,10 +6,10 @@
 import type { PetEntry } from "@/lib/dailyQuiz";
 
 export type Gender = "male" | "female" | "other";
-export const genders: { id: Gender; label: string; te: string }[] = [
-  { id: "male", label: "Male", te: "పురుషుడు" },
-  { id: "female", label: "Female", te: "స్త్రీ" },
-  { id: "other", label: "Transgender / Other", te: "ఇతరులు" },
+export const genders: { id: Gender; label: string }[] = [
+  { id: "male", label: "Male" },
+  { id: "female", label: "Female" },
+  { id: "other", label: "Other" },
 ];
 export const genderLabel = (g?: string) => genders.find((x) => x.id === g)?.label ?? "—";
 
@@ -33,6 +33,21 @@ export const petEvents = [
   { id: "jump", label: "Long jump", te: "లాంగ్ జంప్", unit: "metres" },
 ] as const;
 export type PetEvent = (typeof petEvents)[number]["id"];
+
+/** The two practice questions on every police paper, answered once a day (not marked). */
+export type Practice = "yes" | "no" | "skip" | "na";
+export const practiceOptions: { id: Practice; label: string; te: string; short: string }[] = [
+  { id: "yes", label: "Yes, completed", te: "అవును, పూర్తి చేశాను", short: "Completed" },
+  { id: "no", label: "No (need to complete)", te: "లేదు (పూర్తి చేయాలి)", short: "Not completed" },
+  { id: "skip", label: "Skip today", te: "ఈరోజు వదిలేస్తున్నాను", short: "Skipped" },
+  { id: "na", label: "Not for this month", te: "ఈ నెలకు కాదు", short: "Not this month" },
+];
+export const practiceQuestions = [
+  { id: "runStatus", label: "Running", q: "Did you complete your running practice today?", te: "ఈరోజు మీ పరుగు సాధన పూర్తి చేశారా?" },
+  { id: "jumpStatus", label: "Long jump", q: "Did you complete your long jump practice today?", te: "ఈరోజు మీ లాంగ్ జంప్ సాధన పూర్తి చేశారా?" },
+] as const;
+export type PracticeKey = (typeof practiceQuestions)[number]["id"];
+export const practiceLabel = (v?: string) => practiceOptions.find((o) => o.id === v)?.short ?? "No answer";
 
 /** Did this entry meet the standard for the event? (undefined when not entered) */
 export function eventPassed(event: PetEvent, value: number | undefined, gender?: string) {

@@ -5,7 +5,8 @@ import { CheckIcon, ChevronDownIcon, ClipboardIcon, CloseIcon, StarIcon } from "
 import { StatTiles } from "../dashboard/ui";
 import { OptionContent, QuizFigure } from "./QuizFigure";
 import { dayLabel, paperSections } from "@/data/dailyQuiz";
-import { formatDuration, loadBanks, marksText, sectionScores, subjectSummary, tally, type DailyAttempt, type QuizBank } from "@/lib/dailyQuiz";
+import { formatDuration, loadBanks, marksText, sectionScores, subjectSummary, tally, useExplanations, type DailyAttempt, type QuizBank } from "@/lib/dailyQuiz";
+import { ExplanationNote } from "./QuizPaper";
 import { penaltyFor } from "@/data/dailyQuiz";
 
 const letters = ["a", "b", "c", "d"];
@@ -25,6 +26,7 @@ export function PaperReview({ attempt }: { attempt: DailyAttempt }) {
     };
   }, [attempt.group, attempt.picks]);
 
+  const notes = useExplanations(attempt);
   const scores = sectionScores(attempt);
   const sections = paperSections(attempt.group, Object.keys(attempt.picks));
   const bankIds = sections.map((s) => s.bankId);
@@ -89,6 +91,9 @@ export function PaperReview({ attempt }: { attempt: DailyAttempt }) {
                         </>
                       )}
                     </span>
+                    {!ok && right !== undefined && yours !== null && yours !== undefined && notes[`${b}:${n}`]?.e && (
+                      <ExplanationNote explain={notes[`${b}:${n}`]} letter={letters[right]} telugu={!!q.qt} className="mt-1.5" />
+                    )}
                   </span>
                 </li>
               );
