@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CheckIcon } from "../icons";
 import Dialog from "../dashboard/Dialog";
-import { QUIZ_MINUTES, bankTitle, groupById, istDay, questionsFor, studyClassById } from "@/data/dailyQuiz";
+import { bankTitle, minutesFor, groupById, istDay, questionsFor, studyClassById } from "@/data/dailyQuiz";
 import type { AppUser } from "@/lib/auth";
 import { setStudyClass, useMyQuizzes } from "@/lib/dailyQuiz";
 import { openClassGroups, useClassesOff } from "@/lib/classes";
@@ -97,7 +97,7 @@ export default function ClassDialog({ user, onClose }: { user: AppUser; onClose:
       </label>
       {group && changed && (
         <p className="mt-4 rounded-2xl bg-forest-50 px-4 py-3 text-sm text-forest-900">
-          New paper: <strong>{questionsFor(group.id)} questions</strong> on {group.banks.map(bankTitle).join(", ")}, in {QUIZ_MINUTES} minutes.
+          New paper: <strong>{questionsFor(group.id)} questions</strong> on {group.banks.map(bankTitle).join(", ")}, in {minutesFor(group.id)} minutes.
           {today && " Today's quiz stays as it is; the change applies from tomorrow."}
         </p>
       )}

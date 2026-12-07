@@ -6,6 +6,8 @@ import { AwardIcon, BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, ClipboardIc
 import AdminClasses, { ClassSelect } from "./AdminClasses";
 import AdminInterviews from "./AdminInterviews";
 import AdminReports from "./AdminReports";
+import AdminAttendance from "./AdminAttendance";
+import AdminExamBatches from "./AdminExamBatches";
 import { AdminCertificates, AdminGallery, AdminJobs } from "./AdminCompany";
 import AdminEnquiries from "./AdminEnquiries";
 import AdminHomeContent from "./AdminHomeContent";
@@ -22,6 +24,7 @@ import InboxPage from "./Inbox";
 import SetPasswordDialog, { PASSWORD_SERVICE_ON } from "./SetPasswordDialog";
 import { Card, CardTitle, EmptyState, SearchBox, StatTiles, WelcomeBanner, matchesSearch } from "./ui";
 import { studyClassById, studyClassGroups } from "@/data/dailyQuiz";
+import type { ExamProfile } from "@/data/pet";
 import { authErrorMessage, greetingName, roleLabel, roles, syncLoginId, useAuth, type AppUser, type Role } from "@/lib/auth";
 import { useAdminBadges } from "@/lib/badges";
 import { useClassesOff } from "@/lib/classes";
@@ -42,6 +45,8 @@ const sections: Section[] = [
   { id: "classes", label: "Classes", icon: BookIcon },
   { id: "interviews", label: "Interviews", icon: CalendarIcon },
   { id: "reports", label: "Progress Reports", icon: ClipboardIcon },
+  { id: "exam-batches", label: "RRB & Police Batches", icon: ShieldIcon },
+  { id: "attendance", label: "Attendance", icon: CalendarIcon },
   { id: "certificates", label: "Completions & Certificates", icon: AwardIcon },
   { id: "daily-quiz", label: "Daily Quiz", icon: StarIcon },
   { id: "tickets", label: "Tickets", icon: TicketIcon },
@@ -53,7 +58,7 @@ const sections: Section[] = [
   { id: "gallery", label: "Gallery", icon: ImageIcon },
 ];
 
-type UserRow = { uid: string; name: string; email: string; phone?: string; role: Role; designation?: string; status?: AccountStatus; requestedRole?: string; memberId?: string; institution?: string; city?: string; district?: string; state?: string; studyClass?: string; createdAt?: Timestamp };
+type UserRow = { uid: string; name: string; email: string; phone?: string; role: Role; designation?: string; status?: AccountStatus; requestedRole?: string; memberId?: string; institution?: string; city?: string; district?: string; state?: string; studyClass?: string; quizGroup?: string; gender?: string; examProfile?: ExamProfile; createdAt?: Timestamp };
 
 type AccountStatus = "active" | "inactive" | "removed";
 type AccountAction = "activate" | "deactivate" | "reactivate" | "remove";
@@ -738,6 +743,10 @@ function AdminContent({ me, page }: { me: AppUser; page: string }) {
       {page === "interviews" && <AdminInterviews me={me} people={current} />}
 
       {page === "reports" && <AdminReports students={current?.filter((u) => u.role === "student") ?? null} />}
+
+      {page === "exam-batches" && <AdminExamBatches students={current?.filter((u) => u.role === "student" && statusOf(u) === "active") ?? null} />}
+
+      {page === "attendance" && <AdminAttendance me={me} people={current} />}
 
       {page === "enquiries" && <AdminEnquiries me={me} />}
 

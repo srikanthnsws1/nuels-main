@@ -1,5 +1,6 @@
 "use client";
 
+import type { ExamProfile, Gender } from "@/data/pet";
 import {
   browserLocalPersistence,
   browserSessionPersistence,
@@ -53,6 +54,10 @@ export type AppUser = {
   quizGroup?: string;
   /** School or college name from registration. */
   institution?: string;
+  /** Asked for Police SI / Constable aspirants (PET standards differ by gender). */
+  gender?: Gender;
+  /** SI / Constable aspirants: date of birth, height, chest, community and so on. */
+  examProfile?: ExamProfile;
   /** Slugs of courses waiting in the cart. */
   cart: string[];
   /** Slugs of paid-for courses. Only payment confirmation (Cloud Function or admin) adds to this. */
@@ -133,6 +138,8 @@ export type ProfileDetails = {
   photo?: string;
   /** Agreed to receive the welcome message (and account updates) on WhatsApp. */
   whatsappOptIn?: boolean;
+  gender?: Gender;
+  examProfile?: ExamProfile;
 };
 
 let pendingProfile: ({ name: string; phone?: string; requestedRole?: "mentor" } & ProfileDetails) | null = null;
@@ -218,6 +225,8 @@ async function loadProfileOnce(user: User): Promise<AppUser> {
       ...details,
       ...(photo ? { photo } : {}),
       ...(pendingProfile?.whatsappOptIn ? { whatsappOptIn: true } : {}),
+      ...(pendingProfile?.gender ? { gender: pendingProfile.gender } : {}),
+      ...(pendingProfile?.examProfile && Object.keys(pendingProfile.examProfile).length ? { examProfile: pendingProfile.examProfile } : {}),
       ...(requestedRole ? { requestedRole } : {}),
       role: assignedRole,
       createdAt: serverTimestamp(),
@@ -244,6 +253,8 @@ async function loadProfileOnce(user: User): Promise<AppUser> {
       nickname: details.nickname,
       photo,
       ...(quizGroup ? { studyClass, quizGroup } : {}),
+      ...("gender" in profile ? { gender: profile.gender } : {}),
+      ...("examProfile" in profile ? { examProfile: profile.examProfile } : {}),
       permissions: [],
       cart: [],
       enrolledCourses: [],
@@ -304,6 +315,8 @@ function quizFields(data: Record<string, unknown>) {
     studyClass: typeof data.studyClass === "string" ? data.studyClass : undefined,
     quizGroup: typeof data.quizGroup === "string" ? data.quizGroup : undefined,
     institution: typeof data.institution === "string" && data.institution ? data.institution : undefined,
+    gender: data.gender === "male" || data.gender === "female" || data.gender === "other" ? (data.gender as Gender) : undefined,
+    examProfile: data.examProfile && typeof data.examProfile === "object" ? (data.examProfile as ExamProfile) : undefined,
   };
 }
 

@@ -68,7 +68,9 @@ service cloud.firestore {
         && (!('whatsappWelcome' in data) || (resource != null && resource.data.get('whatsappWelcome', null) == data.whatsappWelcome))
         && (!('cart' in data) || (data.cart is list && data.cart.size() <= 20))
         && (!('studyClass' in data) || (data.studyClass is string && data.studyClass.size() <= 20))
-        && (!('quizGroup' in data) || (data.quizGroup is string && data.quizGroup.size() <= 8));
+        && (!('quizGroup' in data) || (data.quizGroup is string && data.quizGroup.size() <= 8))
+        && (!('gender' in data) || data.gender in ['male', 'female', 'other'])
+        && (!('examProfile' in data) || (data.examProfile is map && data.examProfile.size() <= 12));
     }
 
     // Course slugs on an order: a non-empty, cart-sized list.
@@ -89,6 +91,8 @@ service cloud.firestore {
         || ((resource.data.role == 'admin' || resource.data.role == 'employee') && isEmployee())
         // Ticket handlers assign tickets and match them to accounts.
         || hasPerm('tickets.manage')
+        // The attendance sheet lists everyone.
+        || hasPerm('attendance.manage')
       );
 
       // Self sign-up always creates a student. Instructor applicants are stored with
@@ -712,14 +716,14 @@ service cloud.firestore {
     function istMinute() {
       return int(math.floor((istMillis() % 86400000) / 60000));
     }
-    // Open 5:00 AM to 7:00 PM India time.
+    // Open 4:00 AM to 7:00 PM India time.
     function quizWindowOpen() {
-      return istMinute() >= 300 && istMinute() < 1140;
+      return istMinute() >= 240 && istMinute() < 1140;
     }
     // Groups a learner can be placed in (src/data/quizPatterns.json, non-legacy). Each group's
     // sections and questions per section live in quizPaperKeys/{group}, written by the upload script.
     function validQuizGroup(g) {
-      return g is string && g in ['K1', 'K2', 'K3', 'A', 'B', 'C', 'X', 'XC', 'NAV', 'IMPC', 'IBPC', 'IDIP', 'IIIT', 'IOTH', 'NEET', 'EAM', 'PRO'];
+      return g is string && g in ['K1', 'K2', 'K3', 'A', 'B', 'C', 'X', 'XC', 'NAV', 'IMPC', 'IBPC', 'IDIP', 'IIIT', 'IOTH', 'NEET', 'EAM', 'PRO', 'RRB', 'SI', 'PC'];
     }
 
     // Questions (no answers): any signed-in user. Answer keys: admins only, except one answer at a
@@ -810,6 +814,30 @@ service cloud.firestore {
           && keyOk(d, c, k, ids, 0) && keyOk(d, c, k, ids, 1) && keyOk(d, c, k, ids, 2) && keyOk(d, c, k, ids, 3) && keyOk(d, c, k, ids, 4)
           && keyOk(d, c, k, ids, 5) && keyOk(d, c, k, ids, 6) && keyOk(d, c, k, ids, 7) && keyOk(d, c, k, ids, 8) && keyOk(d, c, k, ids, 9);
       }
+      // Papers over 30 questions (10 sections of 5) are too big to count in one check, so the score comes in
+      // two steps: a 'subtotal' map with the points of any 5 sections, then the score = subtotal + the rest.
+      function bigPaper(d) {
+        let ids = d.picks.keys();
+        return ids.size() * d.picks[ids[0]].size() > 30;
+      }
+      function subPts(d, s, ks, i) {
+        return s[ks[i]] == pts(d.answers[ks[i]], d.correct[ks[i]]);
+      }
+      function checkedSubtotal(d, s) {
+        let ks = s.keys();
+        return s is map && ks.size() == 5 && d.picks.keys().hasAll(ks)
+          && subPts(d, s, ks, 0) && subPts(d, s, ks, 1) && subPts(d, s, ks, 2) && subPts(d, s, ks, 3) && subPts(d, s, ks, 4);
+      }
+      function restPts(d, rest, i) {
+        return rest.size() <= i ? 0 : pts(d.answers[rest[i]], d.correct[rest[i]]);
+      }
+      function checkedTotal(d, score) {
+        let s = d.subtotal;
+        let ks = s.keys();
+        let rest = d.picks.keys().removeAll(ks);
+        return score == s[ks[0]] + s[ks[1]] + s[ks[2]] + s[ks[3]] + s[ks[4]]
+          + restPts(d, rest, 0) + restPts(d, rest, 1) + restPts(d, rest, 2) + restPts(d, rest, 3) + restPts(d, rest, 4);
+      }
       // 2b) the score, counted from the answers and the checked correct options.
       function checkedScore(d, score) {
         let ids = d.picks.keys();
@@ -835,21 +863,31 @@ service cloud.firestore {
         && validQuizGroup(request.resource.data.group)
         && validPicks(request.resource.data.picks, request.resource.data.group);
 
-      // 1) Hand in once, within 15 minutes (+60 s grace for slow networks); after that only a blank paper.
+      // The paper's time (15 minutes, or the group's own, e.g. 30) plus 60 s grace for slow networks.
+      function inTime(d) {
+        let minutes = get(/databases/$(database)/documents/quizPaperKeys/$(d.group)).data.get('minutes', 15);
+        return request.time <= d.startedAt + duration.value(minutes * 60 + 60, 's');
+      }
+      // Police papers: today's 1600 m and 100 m times (seconds) and long jump (metres), each optional.
+      function validPet(p) {
+        return p is map && p.keys().hasOnly(['run1600', 'run100', 'jump'])
+          && (!('run1600' in p) || (p.run1600 is number && p.run1600 >= 120 && p.run1600 <= 3600))
+          && (!('run100' in p) || (p.run100 is number && p.run100 >= 8 && p.run100 <= 60))
+          && (!('jump' in p) || (p.jump is number && p.jump >= 0.5 && p.jump <= 9));
+      }
+      // 1) Hand in once, within the paper's time; after that only a blank paper.
       // 2) Then, once each, the correct options (must match the hidden answer key) and the score.
       allow update: if signedIn()
         && resource.data.uid == request.auth.uid
         && (
           (
             resource.data.get('submittedAt', null) == null
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'submittedAt', 'timeTaken'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answers', 'submittedAt', 'timeTaken', 'pet'])
             && request.resource.data.submittedAt == request.time
-            && request.resource.data.timeTaken is int && request.resource.data.timeTaken >= 0 && request.resource.data.timeTaken <= 1200
+            && request.resource.data.timeTaken is int && request.resource.data.timeTaken >= 0 && request.resource.data.timeTaken <= 2400
             && validAnswers(request.resource.data.answers, resource.data.picks)
-            && (
-              request.time <= resource.data.startedAt + duration.value(960, 's')
-              || allBlank(request.resource.data.answers)
-            )
+            && (!('pet' in request.resource.data) || validPet(request.resource.data.pet))
+            && (inTime(resource.data) || allBlank(request.resource.data.answers))
           )
           || (
             resource.data.get('submittedAt', null) != null
@@ -860,12 +898,61 @@ service cloud.firestore {
           || (
             'correct' in resource.data
             && !('score' in resource.data)
+            && !('subtotal' in resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subtotal'])
+            && bigPaper(resource.data)
+            && checkedSubtotal(resource.data, request.resource.data.subtotal)
+          )
+          || (
+            'correct' in resource.data
+            && !('score' in resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['score'])
-            && checkedScore(resource.data, request.resource.data.score)
+            && request.resource.data.score is int
+            && ('subtotal' in resource.data
+              ? checkedTotal(resource.data, request.resource.data.score)
+              : !bigPaper(resource.data) && checkedScore(resource.data, request.resource.data.score))
           )
         );
 
       // Admins can clear a paper so the learner can take today's quiz again.
+      allow delete: if isAdmin();
+    }
+
+    // ---------------- Daily attendance ----------------
+    // attendance/{uid}_{day}: one per person per India-time day. Opening a dashboard marks the person
+    // present (first and last time seen); staff also check in and out. Admins and employees with
+    // 'attendance.manage' see everyone and can mark present / absent / leave by hand.
+    function attendanceManager() {
+      return isAdmin() || hasPerm('attendance.manage');
+    }
+    match /attendance/{id} {
+      function today() {
+        return signedIn() && id == request.auth.uid + '_' + string(istDay());
+      }
+      allow get: if attendanceManager() || (signedIn() && id.matches(request.auth.uid + '_[0-9]+'));
+      allow list: if attendanceManager() || (signedIn() && resource.data.uid == request.auth.uid);
+      // First visit of the day.
+      allow create: if (today()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'memberId', 'day', 'firstSeen', 'lastSeen'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.day == istDay()
+          && request.resource.data.role == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+          && request.resource.data.name is string && request.resource.data.name.size() <= 100
+          && (!('memberId' in request.resource.data) || (request.resource.data.memberId is string && request.resource.data.memberId.size() <= 10))
+          && request.resource.data.firstSeen == request.time
+          && request.resource.data.lastSeen == request.time)
+        || (attendanceManager()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'role', 'memberId', 'day', 'mark', 'markedBy', 'markedByName', 'markedAt', 'note'])
+          && request.resource.data.mark in ['present', 'absent', 'leave']);
+      // Later visits, check in (once) and check out (after checking in); by hand for managers.
+      allow update: if (today()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'checkIn', 'checkOut'])
+          && request.resource.data.lastSeen == request.time
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['checkIn']) || (!('checkIn' in resource.data) && request.resource.data.checkIn == request.time))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['checkOut']) || ('checkIn' in resource.data && request.resource.data.checkOut == request.time)))
+        || (attendanceManager()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mark', 'markedBy', 'markedByName', 'markedAt', 'note'])
+          && (!('mark' in request.resource.data) || request.resource.data.mark in ['present', 'absent', 'leave']));
       allow delete: if isAdmin();
     }
 

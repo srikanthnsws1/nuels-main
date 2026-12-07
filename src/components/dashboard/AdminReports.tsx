@@ -8,14 +8,16 @@ import { rangeFor, type Period } from "./AdminQuizReports";
 import StudentPicker from "./StudentPicker";
 import { Card, CardTitle, EmptyState } from "./ui";
 import { modulesFor } from "@/data/learning";
-import { bankTitle, dayLabel, istDay, studyClassById } from "@/data/dailyQuiz";
+import { bankTitle, dayLabel, isPoliceClass, istDay, penaltyFor, studyClassById } from "@/data/dailyQuiz";
+import type { ExamProfile } from "@/data/pet";
+import PetProgress from "./PetProgress";
 import { courseTitle, syllabusFor, useCatalog } from "@/lib/catalog";
-import { paperTotal, sectionScores, type DailyAttempt } from "@/lib/dailyQuiz";
+import { marksText, round2, sectionStats, tally, type DailyAttempt } from "@/lib/dailyQuiz";
 import { db } from "@/lib/firebase";
 import { ratingAverage, useMyInterviews, type Interview } from "@/lib/interviews";
 import type { CourseProgress } from "@/lib/learning";
 
-export type ReportStudent = { uid: string; name: string; memberId?: string; email?: string; studyClass?: string; institution?: string; city?: string; state?: string; enrolledCourses?: string[] };
+export type ReportStudent = { uid: string; name: string; memberId?: string; email?: string; studyClass?: string; institution?: string; city?: string; state?: string; enrolledCourses?: string[]; gender?: string; examProfile?: ExamProfile };
 
 const reportPeriods: { id: Period; label: string }[] = [
   { id: "week", label: "Weekly" },
@@ -31,7 +33,8 @@ const dayOfISO = (s: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   return m ? Math.floor(Date.UTC(+m[1], +m[2] - 1, +m[3]) / DAY_MS) : NaN;
 };
-const pctOf = (p: DailyAttempt) => (paperTotal(p) ? Math.round(((p.score ?? 0) / paperTotal(p)) * 100) : 0);
+/** Percentage after negative marking (where the class has it). */
+const pctOf = (p: DailyAttempt) => tally(p).pct;
 const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : 0);
 
 export function gradeFor(pct: number) {
@@ -135,19 +138,25 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
   const pcts = inRange.map(pctOf);
   const avgPct = avg(pcts);
   const best = pcts.length ? Math.max(...pcts) : 0;
-  const points = inRange.reduce((s, p) => s + (p.score ?? 0), 0);
+  const points = round2(inRange.reduce((s, p) => s + tally(p).marks, 0));
+  const negative = inRange.some((p) => penaltyFor(p.group) > 0);
+  const lost = round2(inRange.reduce((s, p) => s + tally(p).negative, 0));
   const participation = daysSoFar ? Math.round((inRange.length / daysSoFar) * 100) : 0;
   const sections = new Map<string, { got: number; of: number }>();
   for (const p of inRange) {
-    const got = sectionScores(p);
-    for (const [bank, picks] of Object.entries(p.picks)) {
-      const s = sections.get(bank) ?? { got: 0, of: 0 };
-      s.got += got[bank] ?? 0;
-      s.of += picks.length;
-      sections.set(bank, s);
+    for (const st of sectionStats(p)) {
+      const s = sections.get(st.bankId) ?? { got: 0, of: 0 };
+      s.got += st.marks;
+      s.of += st.total;
+      sections.set(st.bankId, s);
     }
   }
-  const sectionRows = [...sections.entries()].map(([bank, s]) => ({ bank, pct: s.of ? Math.round((s.got / s.of) * 100) : 0 })).sort((a, b) => b.pct - a.pct);
+  // Sorted by the true marks (negative marking can take a subject below zero), shown from 0%.
+  const sectionRows = [...sections.entries()]
+    .map(([bank, s]) => ({ bank, raw: s.of ? s.got / s.of : 0, pct: s.of ? Math.max(0, Math.round((s.got / s.of) * 100)) : 0 }))
+    .sort((a, b) => b.raw - a.raw);
+  const focus = sectionRows.length > 1 ? sectionRows[sectionRows.length - 1] : undefined;
+  const police = isPoliceClass(student.studyClass) || inRange.some((p) => p.pet);
   const trend = trendBuckets(period, range.from, range.to).map((b) => {
     const ps = inRange.filter((p) => p.day >= b.from && p.day <= b.to);
     return { ...b, pct: ps.length ? avg(ps.map(pctOf)) : null, n: ps.length };
@@ -192,6 +201,7 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
   else {
     auto.push(`Took ${inRange.length} Daily ${inRange.length === 1 ? "Quiz" : "Quizzes"} (${participation}% of days) with an average score of ${avgPct}% (grade ${g.grade}, ${g.text.toLowerCase()}).`);
     if (sectionRows.length > 1) auto.push(`Strongest area: ${bankTitle(sectionRows[0].bank)} (${sectionRows[0].pct}%). Needs more practice: ${bankTitle(sectionRows[sectionRows.length - 1].bank)} (${sectionRows[sectionRows.length - 1].pct}%).`);
+    if (negative && lost > 0) auto.push(`Lost ${marksText(lost)} marks to negative marking; answer only when reasonably sure.`);
     if (participation < 50) auto.push("Participation is below half of the days; aim to take the quiz every day.");
   }
   if (rated.length) auto.push(`Interview rating ${ivAvg}/5 across ${rated.length} interview${rated.length === 1 ? "" : "s"}.`);
@@ -246,7 +256,7 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
           </div>
           <Tile label="Average score" value={inRange.length ? `${avgPct}%` : "—"} sub={inRange.length ? `Best ${best}%` : undefined} />
           <Tile label="Quizzes taken" value={`${inRange.length}`} sub={`${participation}% of ${daysSoFar} days`} />
-          <Tile label="Quiz points" value={`${points}`} />
+          <Tile label={negative ? "Marks (after negative)" : "Quiz points"} value={marksText(points)} sub={negative && lost > 0 ? `−${marksText(lost)} negative` : undefined} />
           <Tile label="Interviews" value={`${ivs.length}`} sub={ivAvg !== null ? `Rated ${ivAvg} / 5` : undefined} />
         </section>
 
@@ -266,6 +276,11 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
                 {sectionRows.map((s) => (
                   <Bar key={s.bank} label={bankTitle(s.bank)} pct={s.pct} />
                 ))}
+                {focus && (
+                  <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+                    Focus subject: {bankTitle(focus.bank)} ({focus.pct}%)
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mt-3 text-sm text-slate-500">No quiz results in this period.</p>
@@ -301,6 +316,15 @@ function Report({ student, period, offset }: { student: ReportStudent; period: P
                   ))}
                 </tbody>
               </table>
+            </div>
+          </section>
+        )}
+
+        {police && (
+          <section className="mt-6 print:break-inside-avoid">
+            <h3 className="text-sm font-bold uppercase tracking-wider text-forest-700">Physical test (PET) & measurements</h3>
+            <div className="mt-2">
+              <PetProgress papers={inRange} gender={student.gender} profile={student.examProfile} />
             </div>
           </section>
         )}

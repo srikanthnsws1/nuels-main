@@ -2,7 +2,7 @@
 
 import { collection, onSnapshot, query, where, type Timestamp } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
-import { BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, ClipboardIcon, GraduationIcon, GridIcon, InboxIcon, PlayIcon, SearchIcon, TicketIcon, UsersIcon } from "../icons";
+import { BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, ClipboardIcon, GraduationIcon, GridIcon, InboxIcon, PlayIcon, SearchIcon, ShieldIcon, TicketIcon, UsersIcon } from "../icons";
 import { AdminJobs } from "./AdminCompany";
 import AdminInterviews from "./AdminInterviews";
 import { AssignedInterviews } from "../interviews/MyInterviews";
@@ -14,6 +14,9 @@ import { openCourseContent } from "./AdminCourseContent";
 import { CourseContentCard, LearnersCard } from "./AdminLearning";
 import { OrdersCard } from "./AdminPayments";
 import { EmployeesCard } from "./AdminStaff";
+import AttendanceCard from "./AttendanceCard";
+import AdminAttendance from "./AdminAttendance";
+import AdminExamBatches from "./AdminExamBatches";
 import DashboardShell, { type Section } from "./DashboardShell";
 import { Avatar, Card, CardTitle, EmptyState, WelcomeBanner } from "./ui";
 import { displayRole, greetingName, useAuth, type AppUser } from "@/lib/auth";
@@ -177,9 +180,11 @@ function ProfileCard({ user }: { user: AppUser }) {
 
 function StaffContent({ user, page }: { user: AppUser; page: string }) {
   const showStudents = can(user, "students.view");
-  const needStudents = (showStudents && page === "students") || (can(user, "learners.manage") && page === "learners");
+  const needStudents = (showStudents && page === "students") || (can(user, "learners.manage") && (page === "learners" || page === "exam-batches"));
   const { students, error } = useStudents(needStudents);
-  const everyone = useEveryone((can(user, "tickets.manage") && page === "tickets") || (can(user, "interviews.manage") && page === "interviews"));
+  const everyone = useEveryone(
+    (can(user, "tickets.manage") && page === "tickets") || (can(user, "interviews.manage") && page === "interviews") || (can(user, "attendance.manage") && page === "attendance"),
+  );
 
   return (
     <>
@@ -191,6 +196,7 @@ function StaffContent({ user, page }: { user: AppUser; page: string }) {
               {user.employeeNumber && ` · ${user.employeeNumber}`}. Use the menu to open each section you have access to.
             </p>
           </WelcomeBanner>
+          <AttendanceCard user={user} />
           <ProfileCard user={user} />
         </>
       )}
@@ -204,6 +210,8 @@ function StaffContent({ user, page }: { user: AppUser; page: string }) {
       {page === "orders" && (can(user, "payments.view") || can(user, "payments.approve")) && <OrdersCard me={user} canApprove={can(user, "payments.approve")} />}
       {page === "students" && showStudents && <StudentsCard students={students} error={error} />}
       {page === "learners" && can(user, "learners.manage") && <LearnersCard users={students} />}
+      {page === "exam-batches" && can(user, "learners.manage") && <AdminExamBatches students={students} />}
+      {page === "attendance" && can(user, "attendance.manage") && <AdminAttendance me={user} people={everyone} />}
       {page === "courses" && can(user, "courses.manage") && <CoursesCard onContent={can(user, "videos.manage") ? openCourseContent : undefined} />}
       {page === "course-content" && can(user, "videos.manage") && <CourseContentCard canEditCourse={can(user, "courses.manage")} />}
       {page === "employees" && can(user, "staff.view") && <EmployeesCard />}
@@ -230,6 +238,8 @@ export default function StaffDashboard() {
       ...(has("payments.view") || has("payments.approve") ? [{ id: "orders", label: "Payments", icon: CartIcon }] : []),
       ...(has("students.view") ? [{ id: "students", label: "Students", icon: GraduationIcon }] : []),
       ...(has("learners.manage") ? [{ id: "learners", label: "Learners", icon: GraduationIcon }] : []),
+      ...(has("learners.manage") ? [{ id: "exam-batches", label: "RRB & Police Batches", icon: ShieldIcon }] : []),
+      ...(has("attendance.manage") ? [{ id: "attendance", label: "Attendance", icon: CalendarIcon }] : []),
       ...(has("courses.manage") ? [{ id: "courses", label: "Courses", icon: BookIcon }] : []),
       ...(has("videos.manage") ? [{ id: "course-content", label: "Videos & Live Classes", icon: PlayIcon }] : []),
       ...(has("jobs.manage") ? [{ id: "jobs", label: "Job openings", icon: BriefcaseIcon }] : []),

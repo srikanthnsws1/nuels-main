@@ -55,22 +55,35 @@ def load_banks():
 
 
 def build(bank):
-    """Rows -> questions [{q, o, f?}], answers [index of correct option].
+    """Rows -> questions [{q, o, f?, qt?, ot?}], answers [index of correct option].
 
-    A row is [q, correct, wrong, wrong, wrong], or for figure questions {"q", "fig", "a": [correct, wrong x3]}
-    where fig and any option may be an SVG drawing ("<svg ...>")."""
+    A row is [q, correct, wrong, wrong, wrong], or a dict:
+      {"q", "fig", "a": [correct, wrong x3]}             figure questions (fig / options may be "<svg ...>")
+      {"q", "qt", "a": [...], "at": [...]}                English + Telugu: qt is the Telugu question and
+                                                          at the Telugu options in the same order as a
+                                                          (leave "at" out when the options are the same in both,
+                                                          e.g. numbers or English words)."""
     questions, answers = [], []
     for row in bank["questions"]:
+        qt = at = None
         if isinstance(row, dict):
             q, fig, (correct, *wrong) = row["q"], row.get("fig"), row["a"]
+            qt, at = row.get("qt"), row.get("at")
         else:
             (q, correct, *wrong), fig = row, None
         assert len(wrong) == 3, f"{bank['id']}: '{q}' needs exactly 3 wrong options"
         options = [correct, *wrong]
         assert len(set(options)) == 4, f"{bank['id']}: '{q}' has duplicate options"
-        random.Random(hashlib.sha256((q + (fig or "")).encode()).hexdigest()).shuffle(options)
-        questions.append({"q": q, "o": options, **({"f": fig} if fig else {})})
-        answers.append(options.index(correct))
+        assert at is None or len(at) == 4, f"{bank['id']}: '{q}' needs 4 Telugu options"
+        order = [0, 1, 2, 3]
+        random.Random(hashlib.sha256((q + (fig or "")).encode()).hexdigest()).shuffle(order)
+        item = {"q": q, "o": [options[i] for i in order], **({"f": fig} if fig else {})}
+        if qt:
+            item["qt"] = qt
+        if at and at != options:
+            item["ot"] = [at[i] for i in order]
+        questions.append(item)
+        answers.append(order.index(0))
     return questions, answers
 
 
@@ -163,6 +176,8 @@ def main(argv):
     for g, spec in patterns["groups"].items():
         if all(b in keys for b in spec["banks"]):
             fields = {"banks": spec["banks"], "perSection": spec["perSection"], "answers": {b: keys[b] for b in spec["banks"]}}
+            if spec.get("minutes"):
+                fields["minutes"] = spec["minutes"]
             writes.append({"update": {"name": f"{root}/quizPaperKeys/{g}", "fields": {k: value(v) for k, v in fields.items()}}})
         else:
             print(f"group {g}: missing banks {[b for b in spec['banks'] if b not in keys]}, its quiz stays closed")

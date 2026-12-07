@@ -8,6 +8,7 @@ import Logo from "../Logo";
 import { CartIcon, LogoutIcon, type IconProps } from "../icons";
 import ProfileMenu from "./ProfileMenu";
 import { homeFor, signOut, useAuth, type AppUser, type Role } from "@/lib/auth";
+import { useMarkSeen } from "@/lib/attendance";
 
 export type Section = { id: string; label: string; icon: ComponentType<IconProps> };
 
@@ -36,6 +37,8 @@ export default function DashboardShell({
   const router = useRouter();
   const lenis = useLenis();
   const { user, ready } = useAuth();
+  // Daily attendance: opening a dashboard marks its owner present for today.
+  useMarkSeen(user && user.role === role ? user : null);
   const [active, setActive] = useState(sections[0]?.id);
 
   // Paged mode: the URL hash picks the page, so refresh, bookmarks and Back/Forward all work.

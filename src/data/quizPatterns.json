@@ -63,7 +63,21 @@
     "PRO-ENG": "English Communication",
     "PRO-LOG": "Logical Reasoning",
     "PRO-CMP": "Computer & Technical Knowledge",
-    "PRO-GEN": "General Awareness & Workplace Skills"
+    "PRO-GEN": "General Awareness & Workplace Skills",
+    "CE-ARI": "Arithmetic",
+    "CE-MAT": "Advanced Maths & Mensuration",
+    "CE-REA": "Reasoning",
+    "CE-MEN": "Mental Ability",
+    "CE-ENG": "English",
+    "CE-PHY": "Physics & Chemistry",
+    "CE-BIO": "Biology",
+    "CE-HIS": "Indian History & National Movement",
+    "CE-GEO": "Geography",
+    "CE-POL": "Indian Polity",
+    "CE-ECO": "Indian Economy",
+    "CE-GK": "General Knowledge & Current Affairs",
+    "CE-AP": "Andhra Pradesh History & Geography",
+    "CE-RLY": "Railways & General Awareness"
   },
   "groups": {
     "K1": { "label": "Class 1", "perSection": 5, "pictures": true, "banks": ["K1-A", "K1-B"] },
@@ -88,6 +102,9 @@
     "EAM": { "label": "EAMCET (MPC)", "perSection": 5, "banks": ["ENT-ALG", "ENT-TRI", "ENT-CAL", "ENT-PHY", "ENT-CHE"] },
     "PRO": { "label": "Degree, B.Tech, MBA & MCA", "perSection": 5, "banks": ["PRO-ENG", "PRO-LOG", "E-E", "PRO-CMP", "PRO-GEN"] },
 
+    "RRB": { "label": "RRB (NTPC / Group-D / ALP / Technician)", "perSection": 5, "minutes": 30, "negative": 3, "bilingual": true, "banks": ["CE-ARI", "CE-MAT", "CE-REA", "CE-MEN", "CE-PHY", "CE-BIO", "CE-HIS", "CE-GEO", "CE-POL", "CE-RLY"] },
+    "SI": { "label": "AP Police SI", "perSection": 5, "minutes": 30, "negative": 4, "bilingual": true, "pet": true, "banks": ["CE-ARI", "CE-REA", "CE-MEN", "CE-PHY", "CE-BIO", "CE-HIS", "CE-GEO", "CE-POL", "CE-ECO", "CE-AP"] },
+    "PC": { "label": "AP Police Constable", "perSection": 5, "minutes": 30, "negative": 4, "bilingual": true, "pet": true, "banks": ["CE-ENG", "CE-ARI", "CE-REA", "CE-PHY", "CE-BIO", "CE-HIS", "CE-GEO", "CE-POL", "CE-ECO", "CE-GK"] },
     "D": { "label": "Intermediate (old pattern)", "perSection": 5, "legacy": true, "banks": ["ALL-A", "ALL-B", "ALL-C", "ALL-D", "D-E"] },
     "E": { "label": "Degree (old pattern)", "perSection": 5, "legacy": true, "banks": ["ALL-A", "ALL-B", "ALL-C", "ALL-D", "E-E"] },
     "F": { "label": "B.Tech (old pattern)", "perSection": 5, "legacy": true, "banks": ["ALL-A", "ALL-B", "ALL-C", "ALL-D", "F-E"] }

@@ -5,7 +5,8 @@ import { CheckIcon, ChevronDownIcon, ClipboardIcon, CloseIcon, StarIcon } from "
 import { StatTiles } from "../dashboard/ui";
 import { OptionContent, QuizFigure } from "./QuizFigure";
 import { dayLabel, paperSections } from "@/data/dailyQuiz";
-import { formatDuration, loadBanks, sectionScores, tally, type DailyAttempt, type QuizBank } from "@/lib/dailyQuiz";
+import { formatDuration, loadBanks, marksText, sectionScores, subjectSummary, tally, type DailyAttempt, type QuizBank } from "@/lib/dailyQuiz";
+import { penaltyFor } from "@/data/dailyQuiz";
 
 const letters = ["a", "b", "c", "d"];
 const pctTone = (p: number) => (p >= 80 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : p >= 60 ? "border-amber-200 bg-amber-50 text-amber-700" : "border-red-200 bg-red-50 text-red-700");
@@ -62,6 +63,11 @@ export function PaperReview({ attempt }: { attempt: DailyAttempt }) {
                   <span className="min-w-0">
                     <span className="font-medium text-forest-950">
                       {no}. {q.q}
+                      {q.qt && (
+                        <span lang="te" className="block font-normal text-slate-600">
+                          {q.qt}
+                        </span>
+                      )}
                       {q.f && <QuizFigure svg={q.f} alt={`Figure for question ${no}`} className="mt-1 h-auto max-h-20 w-auto max-w-full" />}
                     </span>
                     <span className="block text-xs text-slate-500">
@@ -103,12 +109,41 @@ export default function QuizHistory({ attempts }: { attempts: DailyAttempt[] }) 
     { label: "Quizzes submitted", value: attempts.length, icon: ClipboardIcon },
     { label: "Best score", value: pcts.length ? `${Math.max(...pcts)}%` : "—", icon: StarIcon },
     { label: "Average score", value: pcts.length ? `${Math.round(pcts.reduce((s, p) => s + p, 0) / pcts.length)}%` : "—", icon: CheckIcon },
-    { label: "Total points", value: scored.reduce((s, a) => s + (a.score ?? 0), 0), icon: StarIcon },
+    { label: "Total points", value: marksText(scored.reduce((s, a) => s + tally(a).marks, 0)), icon: StarIcon },
   ];
+  // Negative-marking batches (RRB, SI, Constable): subject-wise marks over the last 30 papers, weakest first.
+  const exam = scored.some((a) => penaltyFor(a.group) > 0);
+  const subjects = exam ? subjectSummary(scored.slice(0, 30)) : [];
 
   return (
     <>
       <StatTiles stats={stats} />
+      {subjects.length > 0 && (
+        <section aria-label="Subject-wise performance" className="rounded-3xl border border-forest-100 bg-white p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold text-forest-950">Subject-wise performance</h2>
+            <span className="text-xs text-slate-500">Last {Math.min(scored.length, 30)} tests · marks after negative marking</span>
+          </div>
+          <p className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-800">
+            <strong>Focus on {subjects[0].title}</strong> ({subjects[0].pct}%). Revise it first; it&apos;s your lowest subject right now.
+          </p>
+          <ul className="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2">
+            {subjects.map((s, i) => (
+              <li key={s.bankId}>
+                <div className="flex justify-between gap-3 text-sm">
+                  <span className={`min-w-0 truncate ${i === 0 ? "font-bold text-red-700" : "font-semibold text-forest-950"}`}>{s.title}</span>
+                  <span className="shrink-0 text-slate-600">
+                    {marksText(s.marks)} / {s.asked} · <strong>{s.pct}%</strong>
+                  </span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-forest-100">
+                  <div className={`h-full rounded-full ${s.pct >= 60 ? "bg-emerald-500" : s.pct >= 40 ? "bg-amber-500" : "bg-red-500"}`} style={{ width: `${Math.max(0, Math.min(100, s.pct))}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="min-w-0 overflow-hidden rounded-3xl border border-forest-100 bg-white">
         <div className="flex items-center justify-between bg-forest-900 px-5 py-3">
           <h2 className="text-sm font-bold uppercase tracking-wider text-white">Submitted quiz results</h2>
@@ -148,7 +183,7 @@ export default function QuizHistory({ attempts }: { attempts: DailyAttempt[] }) 
                       </td>
                       <td className="px-4 py-3 font-semibold text-emerald-700">{a.correct ? t.correct : "—"}</td>
                       <td className="px-4 py-3 font-semibold text-red-600">{a.correct ? t.wrong : "—"}</td>
-                      <td className="px-4 py-3 font-bold text-forest-950">{a.score !== undefined ? `${a.score} / ${t.total}` : "Checking…"}</td>
+                      <td className="px-4 py-3 font-bold text-forest-950">{a.score !== undefined ? `${marksText(t.marks)} / ${t.total}` : "Checking…"}</td>
                       <td className="px-4 py-3">
                         {a.score !== undefined && <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${pctTone(t.pct)}`}>{t.pct}%</span>}
                       </td>

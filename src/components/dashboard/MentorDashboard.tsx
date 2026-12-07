@@ -6,6 +6,7 @@ import { useMemberBadges } from "@/lib/badges";
 import Image from "next/image";
 import Link from "next/link";
 import { BookIcon, CalendarIcon, ClipboardIcon, ClockIcon, GridIcon, InboxIcon, PlayIcon, TicketIcon, UsersIcon } from "../icons";
+import AttendanceCard from "./AttendanceCard";
 import DashboardShell, { type Section } from "./DashboardShell";
 import InboxPage from "./Inbox";
 import { AssignedTicketsPage, RequestsPage } from "./Requests";
@@ -53,6 +54,7 @@ export default function MentorDashboard() {
             )}
 
             {overview && <StatTiles stats={stats} />}
+            {overview && <AttendanceCard user={user} />}
 
             {(overview || page === "my-courses") && (
             <Card id="my-courses">

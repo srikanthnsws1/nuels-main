@@ -12,9 +12,12 @@ import {
   OPEN_LABEL,
   OPEN_MINUTE,
   QUIZ_LANDING_KEY,
-  QUIZ_MINUTES,
   bankTitle,
   groupById,
+  hasPet,
+  minutesFor,
+  penaltyFor,
+  penaltyLabel,
   istDay,
   istMinute,
   questionsFor,
@@ -24,7 +27,10 @@ import {
 import type { AppUser } from "@/lib/auth";
 import {
   loadBanks,
+  marksText,
   paperTotal,
+  saveExamProfile,
+  sectionStats,
   scoreQuiz,
   setStudyClass,
   startQuiz,
@@ -34,8 +40,11 @@ import {
   useMyQuizzes,
   type Answers,
   type DailyAttempt,
+  type PetEntry,
   type QuizBank,
 } from "@/lib/dailyQuiz";
+import ExamProfileFields, { cleanExamProfile, examProfileErrors, type ExamDetails } from "../ExamProfileFields";
+import { PetCard } from "./PetCard";
 import { openClassGroups, useClassesOff } from "@/lib/classes";
 
 const GRACE_MS = 5_000;
@@ -60,6 +69,21 @@ function readDraft(id: string): Answers {
     return {};
   }
 }
+const petKey = (id: string) => `nsq:pet:${id}`;
+function readPet(id: string): PetEntry {
+  try {
+    return JSON.parse(localStorage.getItem(petKey(id)) ?? "{}") as PetEntry;
+  } catch {
+    return {};
+  }
+}
+function savePet(id: string, p: PetEntry) {
+  try {
+    localStorage.setItem(petKey(id), JSON.stringify(p));
+  } catch {
+    /* ignore */
+  }
+}
 function saveDraft(id: string, a: Answers) {
   try {
     localStorage.setItem(draftKey(id), JSON.stringify(a));
@@ -74,7 +98,7 @@ const goDashboard = () => {
 
 /**
  * Set at login and registration: the learner lands on the quiz only when there's one to take.
- * If today's is already done, or it's outside 5 AM – 7 PM, they go to the overview instead.
+ * If today's is already done, or it's outside 4 AM – 7 PM, they go to the overview instead.
  */
 function takeLandingFlag() {
   try {
@@ -154,7 +178,7 @@ function ClassPicker({ user }: { user: AppUser }) {
       </div>
       {group && (
         <p className="mt-4 rounded-2xl bg-forest-50 px-4 py-3 text-sm text-forest-900">
-          Your paper: <strong>{questionsFor(group.id)} questions</strong> on {group.banks.map(bankTitle).join(", ")}, in {QUIZ_MINUTES} minutes.
+          Your paper: <strong>{questionsFor(group.id)} questions</strong> on {group.banks.map(bankTitle).join(", ")}, in {minutesFor(group.id)} minutes.
           You can change your class later from your profile menu.
         </p>
       )}
@@ -178,7 +202,7 @@ function AlreadyTaken({ attempt, onReview }: { attempt: DailyAttempt; onReview: 
         <h2 className="mt-3 text-xl font-bold text-forest-950">You&apos;ve already taken today&apos;s quiz</h2>
         {attempt.score !== undefined && (
           <p className="mt-2 text-3xl font-bold text-emerald-700">
-            {attempt.score} / {t.total} <span className="text-base text-slate-500">({t.pct}%)</span>
+            {marksText(t.marks)} / {t.total} <span className="text-base text-slate-500">({t.pct}%)</span>
           </p>
         )}
         <p className="mt-2 text-sm text-slate-600">
@@ -204,7 +228,7 @@ function Closed({ now }: { now: number }) {
     <Card>
       <EmptyState icon={LockIcon} title={early ? `Today's quiz opens at ${OPEN_LABEL}` : `Today's quiz closed at ${CLOSE_LABEL}`}>
         The daily quiz is open from {OPEN_LABEL} to {CLOSE_LABEL} (India time).{" "}
-        {early ? "Come back soon. Your paper will be waiting." : "Come back tomorrow from 5:00 AM for a fresh paper."}
+        {early ? "Come back soon. Your paper will be waiting." : `Come back tomorrow from ${OPEN_LABEL} for a fresh paper.`}
       </EmptyState>
     </Card>
   );
@@ -214,15 +238,19 @@ function Closed({ now }: { now: number }) {
 function ResultCard({ attempt, onView }: { attempt: DailyAttempt; onView: () => void }) {
   const t = tally(attempt);
   const missed = unansweredNumbers(attempt);
+  const negative = penaltyFor(attempt.group) > 0;
   const rows: [string, string | number][] = [
     ["Total questions", t.total],
     ["Attempted", t.attempted],
     ["Correct answers", t.correct],
     ["Wrong answers", t.wrong],
     ["Not answered", t.total - t.attempted],
-    ["Score", `${t.score} / ${t.total}`],
+    ...(negative ? ([[`Negative marks (−${penaltyLabel(attempt.group)} each)`, `−${marksText(t.negative)}`]] as [string, string][]) : []),
+    [negative ? "Marks" : "Score", `${marksText(t.marks)} / ${t.total}`],
     ["Percentage", `${t.pct}%`],
   ];
+  const subjects = negative ? sectionStats(attempt) : [];
+  const weakest = [...subjects].sort((a, b) => a.marks / a.total - b.marks / b.total)[0];
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-forest-950/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="quiz-done">
       <div className="max-h-[92vh] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 text-center shadow-2xl">
@@ -243,9 +271,29 @@ function ResultCard({ attempt, onView }: { attempt: DailyAttempt; onView: () => 
             </div>
           ))}
         </dl>
+        {subjects.length > 0 && (
+          <div className="mt-3 rounded-2xl border border-forest-100 p-3 text-left text-sm">
+            <p className="font-bold text-forest-900">Subject-wise marks</p>
+            <ul className="mt-2 space-y-1">
+              {subjects.map((s) => (
+                <li key={s.bankId} className={`flex justify-between gap-3 ${s === weakest ? "font-semibold text-red-700" : "text-slate-700"}`}>
+                  <span className="min-w-0 truncate">{s.title}</span>
+                  <span className="shrink-0">
+                    {marksText(s.marks)} / {s.total}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {weakest && (
+              <p className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">
+                Focus today on: {weakest.title}
+              </p>
+            )}
+          </div>
+        )}
         {missed.length > 0 && (
           <div className="mt-3 rounded-2xl border border-orange-200 bg-orange-50 p-3 text-left text-sm">
-            <p className="font-semibold text-orange-800">Time ran out before these were answered:</p>
+            <p className="font-semibold text-orange-800">{negative ? "You left these unanswered:" : "Time ran out before these were answered:"}</p>
             <p className="mt-1.5 flex flex-wrap gap-1.5">
               {missed.map((n) => (
                 <span key={n} className="rounded-full bg-orange-500 px-2.5 py-0.5 text-xs font-bold text-white">
@@ -272,15 +320,22 @@ function ResultCard({ attempt, onView }: { attempt: DailyAttempt; onView: () => 
   );
 }
 
-/** The quiz being answered: timer, answers kept on this device, submit once every question is answered. */
-function LivePaper({ attempt, banks }: { attempt: DailyAttempt; banks: Record<string, QuizBank> }) {
+/**
+ * The quiz being answered: timer, answers kept on this device. Without negative marking every question must be
+ * answered before submitting; with it, questions may be skipped (a skipped question costs nothing).
+ */
+function LivePaper({ attempt, banks, gender }: { attempt: DailyAttempt; banks: Record<string, QuizBank>; gender?: string }) {
   const [answers, setAnswers] = useState<Answers>(() => readDraft(attempt.id));
+  const [pet, setPet] = useState<PetEntry>(() => readPet(attempt.id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const sent = useRef(false);
   const now = useNow(true);
+  const minutes = minutesFor(attempt.group);
+  const negative = penaltyFor(attempt.group) > 0;
+  const withPet = hasPet(attempt.group);
   const started = attempt.startedAt?.toMillis() ?? now;
-  const deadline = started + QUIZ_MINUTES * 60_000;
+  const deadline = started + minutes * 60_000;
   const timeLeft = Math.max(0, Math.ceil((deadline - now) / 1000));
   const total = paperTotal(attempt);
   const answered = Object.values(answers).reduce((s, list) => s + list.filter((x) => x !== null && x !== undefined).length, 0);
@@ -288,19 +343,25 @@ function LivePaper({ attempt, banks }: { attempt: DailyAttempt; banks: Record<st
   const pick = (bank: string, i: number, option: number) =>
     setAnswers((a) => {
       const next = { ...a, [bank]: [...(a[bank] ?? Array(attempt.picks[bank].length).fill(null))] };
-      next[bank][i] = option;
+      // With negative marking, tapping the chosen option again clears it (so a guess can be taken back).
+      next[bank][i] = negative && next[bank][i] === option ? null : option;
       saveDraft(attempt.id, next);
       return next;
     });
+  const changePet = (p: PetEntry) => {
+    setPet(p);
+    savePet(attempt.id, p);
+  };
 
   const send = useCallback(
     async (auto: boolean) => {
       if (sent.current) return;
+      if (!auto && answered < total && !window.confirm(`You have ${total - answered} unanswered question(s). They get 0 marks. Submit now?`)) return;
       sent.current = true;
       setBusy(true);
       setError("");
       try {
-        await submitQuiz(attempt, answers, (Math.min(Date.now(), deadline) - started) / 1000);
+        await submitQuiz(attempt, answers, (Math.min(Date.now(), deadline) - started) / 1000, withPet ? pet : undefined);
       } catch (err) {
         console.error("Could not submit quiz", err);
         sent.current = false;
@@ -308,7 +369,7 @@ function LivePaper({ attempt, banks }: { attempt: DailyAttempt; banks: Record<st
         setError(auto ? "Time's up, but we couldn't send your answers. Check your connection and press Submit." : "Couldn't submit. Please check your connection and try again.");
       }
     },
-    [attempt, answers, deadline, started],
+    [attempt, answers, deadline, started, pet, withPet, answered, total],
   );
 
   // Time's up: hand in whatever has been answered.
@@ -316,11 +377,25 @@ function LivePaper({ attempt, banks }: { attempt: DailyAttempt; banks: Record<st
     if (timeLeft === 0 && attempt.startedAt) send(true);
   }, [timeLeft, attempt.startedAt, send]);
 
+  const canSubmit = negative ? answered > 0 || withPet : answered === total;
   return (
     <div className="space-y-4 pb-24">
       <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
-        Your {QUIZ_MINUTES}-minute timer has started. Answer all {total} questions, then submit. Unanswered questions are handed in automatically when time runs out.
+        {negative ? (
+          <>
+            Your {minutes}-minute timer has started. {total} questions: +1 for a right answer, −{penaltyLabel(attempt.group)} for a wrong one, 0 if you skip it. Tap a chosen
+            option again to clear it. Whatever you have answered is handed in automatically when time runs out.
+            <span className="mt-1 block text-amber-800">
+              మీ {minutes} నిమిషాల సమయం ప్రారంభమైంది. సరైన సమాధానానికి +1, తప్పు సమాధానానికి −{penaltyLabel(attempt.group)}, వదిలేస్తే 0 మార్కులు.
+            </span>
+          </>
+        ) : (
+          <>
+            Your {minutes}-minute timer has started. Answer all {total} questions, then submit. Unanswered questions are handed in automatically when time runs out.
+          </>
+        )}
       </p>
+      {withPet && <PetCard value={pet} onChange={changePet} gender={gender} disabled={busy} />}
       <QuizPaper attempt={attempt} banks={banks} answers={answers} review={false} timeLeft={timeLeft} onPick={busy ? undefined : pick} />
 
       {/* sticky submit bar */}
@@ -341,8 +416,8 @@ function LivePaper({ attempt, banks }: { attempt: DailyAttempt; banks: Record<st
           <button
             type="button"
             onClick={() => send(false)}
-            disabled={busy || answered < total}
-            title={answered < total ? `Answer all ${total} questions to submit` : undefined}
+            disabled={busy || !canSubmit}
+            title={!canSubmit ? (negative ? "Answer at least one question to submit" : `Answer all ${total} questions to submit`) : undefined}
             className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
           >
             {busy ? "Submitting…" : "Submit quiz"} {!busy && <ArrowRightIcon className="h-4 w-4" />}
@@ -350,6 +425,49 @@ function LivePaper({ attempt, banks }: { attempt: DailyAttempt; banks: Record<st
         </div>
       </div>
     </div>
+  );
+}
+
+/** SI / Constable learners without a gender on file (e.g. moved to the class later) fill in the profile once. */
+function PoliceProfileSetup({ user }: { user: AppUser }) {
+  const [exam, setExam] = useState<ExamDetails>(() => ({ gender: user.gender ?? "", profile: { post: "civil", ...user.examProfile } }));
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const save = async () => {
+    setTried(true);
+    if (Object.keys(examProfileErrors(exam)).length || !exam.gender) return;
+    setSaving(true);
+    setError("");
+    try {
+      await saveExamProfile(user.uid, exam.gender, cleanExamProfile(exam.profile, exam.gender));
+    } catch (err) {
+      console.error("Could not save profile", err);
+      setError("Couldn't save. Please check your connection and try again.");
+      setSaving(false);
+    }
+  };
+  return (
+    <Card>
+      <p className="text-xs font-bold uppercase tracking-wider text-forest-600">Daily test · one-time setup</p>
+      <h2 className="mt-1 text-xl font-bold text-forest-950 sm:text-2xl">Complete your police aspirant profile</h2>
+      <p className="mt-1 mb-5 text-sm text-slate-600">Your physical test targets depend on your gender. Fill this in once and today&apos;s test starts right after.</p>
+      <ExamProfileFields
+        value={exam}
+        onChange={setExam}
+        showErrors={tried}
+        field="w-full rounded-2xl border bg-white px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400"
+      />
+      {error && <p className="mt-3 text-sm font-medium text-red-600">{error}</p>}
+      <button
+        type="button"
+        onClick={save}
+        disabled={saving}
+        className="mt-5 inline-flex items-center gap-2 rounded-full bg-forest-700 px-6 py-3 text-sm font-semibold text-white hover:bg-forest-600 disabled:opacity-60"
+      >
+        {saving ? "Saving…" : "Save and start"} {!saving && <ArrowRightIcon className="h-4 w-4" />}
+      </button>
+    </Card>
   );
 }
 
@@ -364,6 +482,8 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
   const today = history?.find((a) => a.day === day);
   // A class chosen at registration (or once here) sets the group; older accounts choose a class first.
   const group = user.studyClass && groupById(user.quizGroup) && !groupById(user.quizGroup)?.legacy ? user.quizGroup : undefined;
+  // Police classes need the gender (PET standards) before the first paper.
+  const needsProfile = !!group && hasPet(group) && !user.gender;
   const [banks, setBanks] = useState<Record<string, QuizBank> | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [showResult, setShowResult] = useState(false);
@@ -396,6 +516,7 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
   useEffect(() => {
     if (landing.current === null) landing.current = takeLandingFlag();
     if (!landing.current || history === null) return;
+    // A police learner without a profile stays here: the one-time setup shows, then the paper starts.
     const nothingToTake = !!today?.submittedAt || (!today && (!open || banks === null || paused));
     if (nothingToTake) goDashboard();
     if (nothingToTake || today || !group) landing.current = false;
@@ -403,20 +524,21 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
 
   // Open time, class chosen, no paper yet: start it straight away (the timer starts now).
   useEffect(() => {
-    if (!history || today || !group || !banks || !open || classesOff === null || paused || starting.current) return;
+    if (!history || today || !group || !banks || !open || classesOff === null || paused || needsProfile || starting.current) return;
     starting.current = true;
     startQuiz(user, group, day, banks, history).catch((err) => {
       console.error("Could not start quiz", err);
       setError("Couldn't start today's quiz. Please refresh the page to try again.");
     });
-  }, [history, today, group, banks, open, day, user, classesOff, paused]);
+  }, [history, today, group, banks, open, day, user, classesOff, paused, needsProfile]);
 
   // A paper left open past its time (closed tab): hand it in as it stands.
   useEffect(() => {
     if (!today || today.submittedAt || !today.startedAt) return;
-    if (Date.now() > today.startedAt.toMillis() + QUIZ_MINUTES * 60_000 + GRACE_MS && !wasOpenHere.has(today.id)) {
+    const minutes = minutesFor(today.group);
+    if (Date.now() > today.startedAt.toMillis() + minutes * 60_000 + GRACE_MS && !wasOpenHere.has(today.id)) {
       wasOpenHere.add(today.id);
-      submitQuiz(today, readDraft(today.id), QUIZ_MINUTES * 60).catch((err) => console.error("Could not hand in expired quiz", err));
+      submitQuiz(today, readDraft(today.id), minutes * 60, hasPet(today.group) ? readPet(today.id) : undefined).catch((err) => console.error("Could not hand in expired quiz", err));
     }
   }, [today]);
 
@@ -430,6 +552,7 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
         setError("");
         try {
           localStorage.removeItem(draftKey(today.id));
+          localStorage.removeItem(petKey(today.id));
         } catch {
           /* ignore */
         }
@@ -445,6 +568,7 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
   let main: React.ReactNode;
   if (history === null || (paperGroup && banks === undefined) || (!today && classesOff === null)) main = <Spinner label="Loading your daily quiz…" />;
   else if (!today && !group) main = <ClassPicker user={user} />;
+  else if (!today && needsProfile && open) main = <PoliceProfileSetup user={user} />;
   else if (!today && paused)
     main = (
       <Card>
@@ -461,14 +585,14 @@ export default function DailyQuiz({ user }: { user: AppUser }) {
     main =
       reviewing || showResult ? (
         banks ? (
-          <QuizPaper attempt={today} banks={banks} answers={today.answers ?? {}} review />
+          <QuizPaper attempt={today} banks={banks} answers={today.answers ?? {}} review gender={user.gender} />
         ) : (
           <Spinner label="Loading questions…" />
         )
       ) : (
         <AlreadyTaken attempt={today} onReview={() => setReviewing(true)} />
       );
-  } else if (today && banks) main = <LivePaper key={today.id} attempt={today} banks={banks} />;
+  } else if (today && banks) main = <LivePaper key={today.id} attempt={today} banks={banks} gender={user.gender} />;
   else if (!open) main = <Closed now={now} />;
   else if (banks === null)
     main = (
@@ -509,11 +633,11 @@ export function QuizBanner({ user }: { user: AppUser }) {
   const done = !!today?.submittedAt;
   const minute = istMinute(now);
   const status = done
-    ? `Done for today${today?.score !== undefined ? `: ${today.score}/${paperTotal(today)}` : ""}. Next quiz tomorrow at ${OPEN_LABEL}.`
+    ? `Done for today${today?.score !== undefined ? `: ${marksText(tally(today).marks)}/${paperTotal(today)}` : ""}. Next quiz tomorrow at ${OPEN_LABEL}.`
     : open
       ? today
         ? "Your paper is in progress. Finish before the timer runs out."
-        : `${questions ? `${questions} questions` : "Questions for your class"} in ${QUIZ_MINUTES} minutes. Open until ${CLOSE_LABEL}.`
+        : `${questions ? `${questions} questions` : "Questions for your class"} in ${minutesFor(user.quizGroup)} minutes. Open until ${CLOSE_LABEL}.`
       : minute < OPEN_MINUTE
         ? `Opens at ${OPEN_LABEL} today.`
         : minute >= CLOSE_MINUTE

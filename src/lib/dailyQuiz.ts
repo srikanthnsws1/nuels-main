@@ -3,7 +3,7 @@
 import { collection, doc, getDoc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type Timestamp } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { db } from "./firebase";
-import { bankIdsFor, groupForClass, paperSections, perSectionFor, quizCode } from "@/data/dailyQuiz";
+import { bankIdsFor, bankTitle, groupForClass, paperSections, penaltyFor, perSectionFor, quizCode } from "@/data/dailyQuiz";
 
 /**
  * Daily Quiz on stored question banks (no server code needed):
@@ -14,8 +14,10 @@ import { bankIdsFor, groupForClass, paperSections, perSectionFor, quizCode } fro
  *  - dailyQuiz/{uid}_{day}:           one paper per learner per India-time day
  * Bank questions are only ever appended, so the indexes stored on old papers stay valid.
  */
-/** A question: text, options (text or "<svg …>" drawings) and an optional figure drawing. */
-export type QuizQuestion = { q: string; o: string[]; f?: string };
+/** A question: text, options (text or "<svg …>" drawings), an optional figure drawing, and Telugu text (qt / ot) on bilingual papers. */
+export type QuizQuestion = { q: string; o: string[]; f?: string; qt?: string; ot?: string[] };
+/** Police papers: today's 1600 m and 100 m times (seconds) and long jump (metres), as entered by the learner. */
+export type PetEntry = { run1600?: number; run100?: number; jump?: number };
 export type QuizBank = { id: string; title?: string; questions: QuizQuestion[] };
 export type Answers = Record<string, (number | null)[]>;
 
@@ -35,7 +37,11 @@ export type DailyAttempt = {
   /** Seconds from start to submit. */
   timeTaken?: number;
   correct?: Record<string, number[]>;
+  /** Points of 5 sections, a scoring step on papers over 30 questions. */
+  subtotal?: Record<string, number>;
+  /** Correct answers (checked by the rules); marks after negative marking come from tally(). */
   score?: number;
+  pet?: PetEntry;
   /** Local copy with writes the server hasn't confirmed yet (e.g. the submit still in flight). */
   pending?: boolean;
 };
@@ -136,11 +142,17 @@ export async function startQuiz(user: Learner, group: string, day: number, banks
   return id;
 }
 
-export function submitQuiz(attempt: DailyAttempt, answers: Answers, timeTaken: number) {
+export function submitQuiz(attempt: DailyAttempt, answers: Answers, timeTaken: number, pet?: PetEntry) {
   const clean: Answers = Object.fromEntries(
     Object.entries(attempt.picks).map(([b, p]) => [b, p.map((_, i) => answers[b]?.[i] ?? null)]),
   );
-  return updateDoc(doc(db, "dailyQuiz", attempt.id), { answers: clean, submittedAt: serverTimestamp(), timeTaken: Math.max(0, Math.round(timeTaken)) });
+  const petClean = pet && Object.fromEntries(Object.entries(pet).filter(([, v]) => typeof v === "number" && Number.isFinite(v)));
+  return updateDoc(doc(db, "dailyQuiz", attempt.id), {
+    answers: clean,
+    submittedAt: serverTimestamp(),
+    timeTaken: Math.max(0, Math.round(timeTaken)),
+    ...(petClean && Object.keys(petClean).length ? { pet: petClean } : {}),
+  });
 }
 
 /**
@@ -159,9 +171,14 @@ export async function scoreQuiz(attempt: DailyAttempt) {
       );
     }),
   );
-  const score = Object.keys(correct).reduce((s, b) => s + correct[b].filter((c, i) => attempt.answers?.[b]?.[i] === c).length, 0);
-  // Two writes, each checked by the rules: the correct options first (skipped if a previous try saved them), then the score.
+  const points = (b: string) => correct[b].filter((c, i) => attempt.answers?.[b]?.[i] === c).length;
+  const banks = Object.keys(correct).sort();
+  const score = banks.reduce((s, b) => s + points(b), 0);
+  const questions = banks.reduce((n, b) => n + correct[b].length, 0);
+  // Writes checked one by one by the rules (skipped if a previous try saved them): the correct options, then the score.
+  // Papers over 30 questions add a step between: the points of 5 sections, as one rule check can't count all 50.
   if (!attempt.correct) await updateDoc(doc(db, "dailyQuiz", attempt.id), { correct });
+  if (questions > 30 && !attempt.subtotal) await updateDoc(doc(db, "dailyQuiz", attempt.id), { subtotal: Object.fromEntries(banks.slice(0, 5).map((b) => [b, points(b)])) });
   await updateDoc(doc(db, "dailyQuiz", attempt.id), { score });
   return { correct, score };
 }
@@ -171,6 +188,11 @@ export function setStudyClass(uid: string, studyClass: string) {
   const quizGroup = groupForClass(studyClass);
   if (!quizGroup) throw new Error(`Unknown class ${studyClass}`);
   return updateDoc(doc(db, "users", uid), { studyClass, quizGroup });
+}
+
+/** SI / Constable learners: gender and physical details (PET targets). */
+export function saveExamProfile(uid: string, gender: string, examProfile: object) {
+  return updateDoc(doc(db, "users", uid), { gender, examProfile });
 }
 
 /** "Correct", "wrong" and "skipped" counts for a scored paper. */
@@ -188,7 +210,52 @@ export function tally(a: DailyAttempt) {
     });
   }
   const total = paperTotal(a);
-  return { attempted, correct, wrong, total, score: a.score ?? correct, pct: total ? Math.round(((a.score ?? correct) / total) * 100) : 0 };
+  const score = a.score ?? correct;
+  const penalty = penaltyFor(a.group);
+  // Negative marking (RRB, SI, Constable): +1 right, −penalty wrong, 0 skipped.
+  const marks = round2(score - wrong * penalty);
+  return { attempted, correct, wrong, total, score, marks, negative: round2(wrong * penalty), pct: total ? Math.max(0, Math.round((marks / total) * 100)) : 0 };
+}
+
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+/** "37.25", "40". */
+export const marksText = (n: number) => String(round2(n));
+
+/** One section of a scored paper: right, wrong, skipped and marks. */
+export function sectionStats(a: DailyAttempt) {
+  const penalty = penaltyFor(a.group);
+  return paperSections(a.group, Object.keys(a.picks)).map(({ bankId, title }) => {
+    const picks = a.picks[bankId];
+    let right = 0;
+    let wrong = 0;
+    picks.forEach((_, i) => {
+      const ans = a.answers?.[bankId]?.[i];
+      if (ans === null || ans === undefined || !a.correct?.[bankId]) return;
+      if (ans === a.correct[bankId][i]) right++;
+      else wrong++;
+    });
+    return { bankId, title, total: picks.length, right, wrong, skipped: picks.length - right - wrong, marks: round2(right - wrong * penalty) };
+  });
+}
+
+/**
+ * Subject-wise performance over many scored papers, weakest first: marks as a % of the questions asked.
+ * The first entry is the subject to focus on.
+ */
+export function subjectSummary(attempts: DailyAttempt[]) {
+  const by = new Map<string, { bankId: string; title: string; asked: number; right: number; wrong: number; marks: number }>();
+  for (const a of attempts) {
+    if (!a.correct) continue;
+    for (const s of sectionStats(a)) {
+      const row = by.get(s.bankId) ?? { bankId: s.bankId, title: bankTitle(s.bankId), asked: 0, right: 0, wrong: 0, marks: 0 };
+      row.asked += s.total;
+      row.right += s.right;
+      row.wrong += s.wrong;
+      row.marks = round2(row.marks + s.marks);
+      by.set(s.bankId, row);
+    }
+  }
+  return [...by.values()].map((r) => ({ ...r, pct: r.asked ? Math.round((r.marks / r.asked) * 100) : 0 })).sort((x, y) => x.pct - y.pct || y.asked - x.asked);
 }
 
 /** Score per section bank, e.g. { "ALL-A": 4, "C-E": 3, ... }. */

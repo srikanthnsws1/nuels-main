@@ -1,13 +1,13 @@
 /**
- * Daily Quiz: one paper a day set by the learner's class (10, 25 or 30 questions), 15 minutes, one attempt,
- * open 5:00 AM – 7:00 PM IST.
+ * Daily Quiz: one paper a day set by the learner's class (10, 25 or 30 questions in 15 minutes; 50 in 30 minutes
+ * with negative marking for RRB, Police SI and Constable), one attempt, open 4:00 AM – 7:00 PM IST.
  * Times are India time whatever the device's time zone; firestore.rules enforce the same window.
  */
 
 export const QUIZ_MINUTES = 15;
-export const OPEN_MINUTE = 5 * 60; // 5:00 AM IST
+export const OPEN_MINUTE = 4 * 60; // 4:00 AM IST
 export const CLOSE_MINUTE = 19 * 60; // 7:00 PM IST
-export const OPEN_LABEL = "5:00 AM";
+export const OPEN_LABEL = "4:00 AM";
 export const CLOSE_LABEL = "7:00 PM";
 /** sessionStorage flag set at login / registration: open the quiz only if there is one to take now. */
 export const QUIZ_LANDING_KEY = "nsq:landing";
@@ -49,6 +49,14 @@ export type QuizGroup = {
   pictures?: boolean;
   /** Old pattern kept only so earlier papers still display. */
   legacy?: boolean;
+  /** Paper time in minutes (default QUIZ_MINUTES). */
+  minutes?: number;
+  /** Negative marking: a wrong answer costs 1/negative of a mark (e.g. 3 → −⅓). */
+  negative?: number;
+  /** Questions and options in English and Telugu. */
+  bilingual?: boolean;
+  /** Police classes: the paper also asks for today's running times and long jump. */
+  pet?: boolean;
   /** Question banks, one per section, in paper order. */
   banks: string[];
 };
@@ -65,6 +73,15 @@ export const bankTitle = (bankId: string) => (patterns.banks as Record<string, s
 export const bankIdsFor = (group: string) => groupById(group)?.banks ?? [];
 export const perSectionFor = (group: string) => groupById(group)?.perSection ?? 5;
 export const questionsFor = (group: string) => bankIdsFor(group).length * perSectionFor(group);
+export const minutesFor = (group?: string) => groupById(group)?.minutes ?? QUIZ_MINUTES;
+/** Marks lost per wrong answer (0 when there's no negative marking). */
+export const penaltyFor = (group?: string) => {
+  const n = groupById(group)?.negative;
+  return n ? 1 / n : 0;
+};
+/** "⅓", "¼" for labels. */
+export const penaltyLabel = (group?: string) => ({ 2: "½", 3: "⅓", 4: "¼", 5: "⅕" })[groupById(group)?.negative ?? 0] ?? "";
+export const hasPet = (group?: string) => !!groupById(group)?.pet;
 
 /** Section colours by position (up to 10 sections). */
 export const sectionColors: { color: string; soft: string; text: string }[] = [
@@ -150,6 +167,10 @@ export const studyClassGroups: { label: string; options: StudyClass[] }[] = [
     ],
   },
   {
+    label: "Competitive exams",
+    options: [cls("RRB", "RRB (NTPC / Group-D / ALP / Technician)", "RRB"), cls("AP-SI", "AP Police SI (Sub-Inspector)", "SI"), cls("AP-PC", "AP Police Constable", "PC")],
+  },
+  {
     label: "Post-graduation & others",
     options: [cls("MBA", "MBA", "PRO"), cls("MCA", "MCA", "PRO"), cls("OTHER", "Others", "PRO")],
   },
@@ -157,3 +178,7 @@ export const studyClassGroups: { label: string; options: StudyClass[] }[] = [
 export const studyClasses = studyClassGroups.flatMap((g) => g.options);
 export const studyClassById = (id?: string) => studyClasses.find((c) => c.id === id);
 export const groupForClass = (id?: string) => studyClassById(id)?.group;
+/** Police SI / Constable: gender and physical details are asked at registration. */
+export const isPoliceClass = (id?: string) => id === "AP-SI" || id === "AP-PC";
+/** RRB, SI and Constable: competitive-exam batches with daily monitoring. */
+export const isExamClass = (id?: string) => id === "RRB" || isPoliceClass(id);

@@ -3,8 +3,9 @@
 import Logo from "../Logo";
 import { CheckIcon, ClockIcon, CloseIcon, StarIcon } from "../icons";
 import { OptionContent, QuizFigure, isFigure } from "./QuizFigure";
-import { CLOSE_LABEL, OPEN_LABEL, QUIZ_MINUTES, bankIdsFor, dayLabel, groupById, paperSections, perSectionFor, questionsFor } from "@/data/dailyQuiz";
-import { paperTotal, type Answers, type DailyAttempt, type QuizBank } from "@/lib/dailyQuiz";
+import { CLOSE_LABEL, OPEN_LABEL, bankIdsFor, dayLabel, groupById, minutesFor, paperSections, penaltyLabel, perSectionFor, questionsFor } from "@/data/dailyQuiz";
+import { marksText, paperTotal, tally, type Answers, type DailyAttempt, type QuizBank } from "@/lib/dailyQuiz";
+import { PetSummary } from "./PetCard";
 
 const letters = ["a", "b", "c", "d"];
 
@@ -50,14 +51,24 @@ export function PaperGuide({ group, banks }: { group: string; banks?: string[] }
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <InfoCard title="Instructions" tone="bg-forest-800">
         <ul className="space-y-1">
-          {[
-            "Read all questions carefully",
-            "Choose one answer for every question",
-            "Each question carries 1 mark",
-            "No negative marking",
-            `Submit opens once all ${total} are answered`,
-            `${QUIZ_MINUTES} minutes; one attempt per day`,
-          ].map((t) => (
+          {(g?.negative
+            ? [
+                "Read all questions carefully",
+                "Each right answer: +1 mark",
+                `Each wrong answer: −${penaltyLabel(group)} mark`,
+                "Skipped question: 0 (skip if unsure)",
+                ...(g.bilingual ? ["Questions in English and Telugu"] : []),
+                `${minutesFor(group)} minutes; one attempt per day`,
+              ]
+            : [
+                "Read all questions carefully",
+                "Choose one answer for every question",
+                "Each question carries 1 mark",
+                "No negative marking",
+                `Submit opens once all ${total} are answered`,
+                `${minutesFor(group)} minutes; one attempt per day`,
+              ]
+          ).map((t) => (
             <li key={t} className="flex items-start gap-1.5">
               <CheckIcon className="mt-0.5 h-3 w-3 shrink-0 text-forest-600" /> {t}
             </li>
@@ -79,8 +90,8 @@ export function PaperGuide({ group, banks }: { group: string; banks?: string[] }
           {[
             ["Class / course", g?.label ?? group],
             ["Questions", `${total} (${sections.length} × ${perSectionFor(group)})`],
-            ["Marks", `${total}, 1 per question`],
-            ["Time", `${QUIZ_MINUTES} minutes`],
+            ["Marks", g?.negative ? `${total} (−${penaltyLabel(group)} per wrong)` : `${total}, 1 per question`],
+            ["Time", `${minutesFor(group)} minutes`],
             ["Open", `${OPEN_LABEL} – ${CLOSE_LABEL}`],
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3">
@@ -110,6 +121,8 @@ function Chip({ letter, tone }: { letter: string; tone: "blue" | "green" | "red"
 function QuestionRow({
   no,
   text,
+  textTe,
+  optionsTe,
   figure,
   options,
   chosen,
@@ -124,6 +137,9 @@ function QuestionRow({
   /** Drawing shown under the question (Navodaya figure questions). */
   figure?: string;
   text: string;
+  /** Telugu question and options (bilingual papers). */
+  textTe?: string;
+  optionsTe?: string[];
   options: string[];
   chosen: number | null | undefined;
   correct?: number;
@@ -148,6 +164,11 @@ function QuestionRow({
         <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs text-white ${missed ? "bg-orange-500" : sectionColor}`}>{no}</span>
         <span className="pt-0.5">
           {text}
+          {textTe && (
+            <span lang="te" className="mt-1 block font-medium text-slate-600">
+              {textTe}
+            </span>
+          )}
           {figure && <QuizFigure svg={figure} alt={`Figure for question ${no}`} />}
         </span>
       </p>
@@ -179,6 +200,11 @@ function QuestionRow({
               <Chip letter={letters[i]} tone={isCorrect ? "green" : isWrong ? "red" : isChosen ? "blue" : "plain"} />
               <span className="min-w-0">
                 <OptionContent value={opt} />
+                {optionsTe?.[i] && optionsTe[i] !== opt && (
+                  <span lang="te" className="block text-xs opacity-75">
+                    {optionsTe[i]}
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -225,8 +251,11 @@ export default function QuizPaper({
   review,
   timeLeft,
   onPick,
+  gender,
 }: {
   attempt: DailyAttempt;
+  /** For the physical practice targets on police papers. */
+  gender?: string;
   banks: Record<string, QuizBank>;
   answers: Answers;
   review: boolean;
@@ -236,6 +265,7 @@ export default function QuizPaper({
   const group = groupById(attempt.group);
   const total = paperTotal(attempt);
   const sections = paperSections(attempt.group, Object.keys(attempt.picks));
+  const marks = review && attempt.score !== undefined ? marksText(tally(attempt).marks) : "--";
   let no = 0;
   return (
     <div className="space-y-4">
@@ -247,7 +277,7 @@ export default function QuizPaper({
         </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-rose-700">Daily quiz</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-rose-700">{group?.negative ? "Daily test" : "Daily quiz"}</p>
             <p className="text-xs font-semibold text-rose-900 sm:text-sm">
               {OPEN_LABEL} – {CLOSE_LABEL}
             </p>
@@ -262,9 +292,11 @@ export default function QuizPaper({
           </div>
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center">
             <p className="flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide text-emerald-700">
-              <StarIcon className="h-3.5 w-3.5" /> Your points
+              <StarIcon className="h-3.5 w-3.5" /> {group?.negative ? "Your marks" : "Your points"}
             </p>
-            <p className="text-base font-bold text-emerald-900 sm:text-lg">{review && attempt.score !== undefined ? attempt.score : "--"} / {total}</p>
+            <p className="text-base font-bold text-emerald-900 sm:text-lg">
+              {marks} / {total}
+            </p>
           </div>
         </div>
       </div>
@@ -285,6 +317,7 @@ export default function QuizPaper({
       </dl>
 
       <PaperGuide group={attempt.group} banks={sections.map((s) => s.bankId)} />
+      {review && <PetSummary pet={attempt.pet} gender={gender} />}
 
       {/* the sections */}
       <div className="overflow-hidden rounded-3xl border border-forest-100 bg-white">
@@ -315,6 +348,8 @@ export default function QuizPaper({
                         key={`${bankId}-${n}`}
                         no={no}
                         text={q.q}
+                        textTe={q.qt}
+                        optionsTe={q.ot}
                         figure={q.f}
                         options={q.o}
                         chosen={answers[bankId]?.[i]}

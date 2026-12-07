@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
+import { QUIZ_LANDING_KEY, istDay } from "@/data/dailyQuiz";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRightIcon, AwardIcon, BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, CheckIcon, ClipboardIcon, ClockIcon, GraduationIcon, GridIcon, HelpIcon, InboxIcon, LockIcon, SparkIcon, StarIcon } from "../icons";
+import { ArrowRightIcon, AwardIcon, BookIcon, BriefcaseIcon, CalendarIcon, CartIcon, CheckIcon, ClipboardIcon, ClockIcon, GridIcon, HelpIcon, InboxIcon, LockIcon, SparkIcon, StarIcon } from "../icons";
 import { CertificatesPage, SupportPage } from "./StudentExtras";
 import DailyQuiz, { QuizBanner } from "../quiz/DailyQuiz";
 import DashboardShell, { type Section } from "./DashboardShell";
@@ -265,12 +267,34 @@ function StudentContent({ user, page, sessions }: { user: AppUser; page: string;
   );
 }
 
+/**
+ * The first time a learner opens the dashboard each day (even if they stayed signed in), take them to the daily test;
+ * DailyQuiz sends them back to the overview if today's is done, closed or not ready.
+ */
+function useFirstVisitToQuiz(uid: string | undefined) {
+  useEffect(() => {
+    if (!uid) return;
+    const key = `nsq:opened:${uid}`;
+    try {
+      const today = String(istDay());
+      if (localStorage.getItem(key) === today) return;
+      localStorage.setItem(key, today);
+      if (window.location.hash === "#daily-quiz") return;
+      sessionStorage.setItem(QUIZ_LANDING_KEY, "1");
+      window.location.hash = "daily-quiz";
+    } catch {
+      /* private mode: no automatic redirect */
+    }
+  }, [uid]);
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const sessions = useLiveSessions(user?.enrolledCourses ?? []);
   const now = useNow(60_000);
   const { rows: interviews } = useMyInterviews(user?.uid);
   const badges = { ...useMemberBadges(user), schedule: classesLeftToday(sessions, now), interviews: interviewsWaiting(interviews, now) };
+  useFirstVisitToQuiz(user?.role === "student" ? user.uid : undefined);
   return (
     <DashboardShell role="student" sections={sections} sidebarCard={sidebarCard} paged badges={badges}>
       {(user, page) => <StudentContent user={user} page={page} sessions={sessions} />}

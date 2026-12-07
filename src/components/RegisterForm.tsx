@@ -7,8 +7,9 @@ import { ArrowRightIcon, BookIcon, CheckIcon, EyeIcon, EyeOffIcon, GraduationIco
 import Reveal from "./motion/Reveal";
 import AvatarPicker from "./AvatarPicker";
 import { authErrorMessage, greetingName, homeFor, register, type AppUser, type Role } from "@/lib/auth";
+import ExamProfileFields, { cleanExamProfile, emptyExamDetails, examProfileErrors, type ExamDetails } from "./ExamProfileFields";
 import { countries, districtsByState, indianStates, syllabusOptions } from "@/data/locations";
-import { QUIZ_LANDING_KEY } from "@/data/dailyQuiz";
+import { QUIZ_LANDING_KEY, isPoliceClass } from "@/data/dailyQuiz";
 import { openClassGroups, useClassesOff } from "@/lib/classes";
 import { emailTypo } from "@/lib/unique";
 
@@ -39,6 +40,9 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [studyClass, setStudyClass] = useState("");
+  const [exam, setExam] = useState<ExamDetails>(emptyExamDetails);
+  const police = role === "student" && isPoliceClass(studyClass);
+  const examBad = police && Object.keys(examProfileErrors(exam)).length > 0;
   const classesOff = useClassesOff();
   const [institution, setInstitution] = useState("");
   const [syllabus, setSyllabus] = useState("");
@@ -98,6 +102,7 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
       !/^(\+91[\s-]?)?[6-9]\d{9}$/.test(phone.replace(/\s/g, "")) ||
       missingDetails ||
       (role === "student" && !studyClass) ||
+      examBad ||
       !!nicknameError ||
       !passwordRules.every((r) => r.test(password)) ||
       confirm !== password ||
@@ -114,7 +119,10 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
         phone: phone.replace(/\s/g, ""),
         password,
         role,
-        profile: { ...(role === "student" ? { studyClass } : {}), institution, syllabus, country, state, district, mandal, city, nickname, photo, whatsappOptIn: whatsapp },
+        profile: {
+          ...(role === "student" ? { studyClass } : {}),
+          ...(police && exam.gender ? { gender: exam.gender, examProfile: cleanExamProfile(exam.profile, exam.gender) } : {}),
+          institution, syllabus, country, state, district, mandal, city, nickname, photo, whatsappOptIn: whatsapp },
       });
       setCreated(user);
       setLoading(false);
@@ -350,6 +358,9 @@ export default function RegisterForm({ defaultRole }: { defaultRole?: Role }) {
             )}
           </div>
         )}
+
+        {/* AP Police SI / Constable: gender and physical details (PET targets, reports) */}
+        {police && <ExamProfileFields value={exam} onChange={setExam} showErrors={submitted} field={field} />}
 
         {/* Education */}
         <div className="grid gap-4 sm:grid-cols-2">
