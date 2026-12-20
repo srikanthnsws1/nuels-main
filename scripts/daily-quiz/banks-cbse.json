@@ -316,7 +316,641 @@
     "Primary consumers",
     "Decomposers",
     "Secondary consumers"
+   ],
+   [
+    "Physics: The mirror formula is …",
+    "1/f = 1/v + 1/u",
+    "1/f = 1/v − 1/u",
+    "f = u + v",
+    "f = uv"
+   ],
+   [
+    "Physics: The lens formula is …",
+    "1/f = 1/v − 1/u",
+    "1/f = 1/v + 1/u",
+    "f = u − v",
+    "f = v/u"
+   ],
+   [
+    "Physics: A concave mirror has a focal length of 20 cm. Its radius of curvature is …",
+    "40 cm",
+    "10 cm",
+    "20 cm",
+    "80 cm"
+   ],
+   [
+    "Physics: The power of a concave lens of focal length 25 cm is …",
+    "−4 D",
+    "+4 D",
+    "−0.25 D",
+    "+25 D"
+   ],
+   [
+    "Physics: Dentists use which mirror to see large images of teeth?",
+    "Concave mirror",
+    "Convex mirror",
+    "Plane mirror",
+    "Cylindrical mirror"
+   ],
+   [
+    "Physics: The image formed by a plane mirror is …",
+    "Virtual, erect and of the same size",
+    "Real and inverted",
+    "Virtual and magnified",
+    "Real and diminished"
+   ],
+   [
+    "Physics: Total internal reflection happens when light goes from …",
+    "A denser to a rarer medium, beyond the critical angle",
+    "A rarer to a denser medium",
+    "Air into glass at any angle",
+    "Glass into glass only"
+   ],
+   [
+    "Physics: The refractive index of a glass is 1.5. The speed of light in it is …",
+    "2 × 10⁸ m/s",
+    "3 × 10⁸ m/s",
+    "1.5 × 10⁸ m/s",
+    "4.5 × 10⁸ m/s"
+   ],
+   [
+    "Physics: Stars twinkle because of …",
+    "Atmospheric refraction",
+    "Reflection by the Moon",
+    "Dispersion in space",
+    "Scattering by water"
+   ],
+   [
+    "Physics: Danger signals are red because red light …",
+    "Is scattered the least by air",
+    "Is scattered the most",
+    "Travels slowest",
+    "Is the brightest colour"
+   ],
+   [
+    "Physics: Hypermetropia (long-sightedness) is corrected using a …",
+    "Convex lens",
+    "Concave lens",
+    "Plane glass",
+    "Prism"
+   ],
+   [
+    "Physics: The near point of a normal human eye is about …",
+    "25 cm",
+    "1 m",
+    "2.5 cm",
+    "Infinity"
+   ],
+   [
+    "Physics: An electric heater draws 5 A from a 220 V supply. Its power is …",
+    "1100 W",
+    "44 W",
+    "225 W",
+    "2200 W"
+   ],
+   [
+    "Physics: A 100 W bulb glows for 10 hours. Energy used =",
+    "1 kWh",
+    "10 kWh",
+    "0.1 kWh",
+    "1000 kWh"
+   ],
+   [
+    "Physics: The SI unit of resistivity is …",
+    "Ohm metre (Ω m)",
+    "Ohm (Ω)",
+    "Ohm per metre",
+    "Volt per ampere"
+   ],
+   [
+    "Physics: If the length of a wire is doubled (same thickness), its resistance …",
+    "Doubles",
+    "Halves",
+    "Stays the same",
+    "Becomes four times"
+   ],
+   [
+    "Physics: Heat produced in a resistor is given by H = …",
+    "I²Rt",
+    "IRt²",
+    "V/I",
+    "IR"
+   ],
+   [
+    "Physics: Three resistors of 2 Ω, 4 Ω and 6 Ω are joined in series. Total resistance =",
+    "12 Ω",
+    "1.1 Ω",
+    "48 Ω",
+    "6 Ω"
+   ],
+   [
+    "Physics: Two 4 Ω resistors are joined in parallel. Total resistance =",
+    "2 Ω",
+    "8 Ω",
+    "4 Ω",
+    "16 Ω"
+   ],
+   [
+    "Physics: The frequency of AC mains supply in India is …",
+    "50 Hz",
+    "60 Hz",
+    "100 Hz",
+    "220 Hz"
+   ],
+   [
+    "Physics: Which rule gives the direction of the induced current in a generator?",
+    "Fleming's right-hand rule",
+    "Fleming's left-hand rule",
+    "Right-hand thumb rule only",
+    "Snell's law"
+   ],
+   [
+    "Physics: A fuse is connected in a circuit in …",
+    "Series",
+    "Parallel",
+    "Either way, it does not matter",
+    "Only with the earth wire"
+   ],
+   [
+    "Physics: The magnetic field inside a long current-carrying solenoid is …",
+    "Uniform",
+    "Zero",
+    "Strongest at the ends only",
+    "Circular"
+   ],
+   [
+    "Physics: Heat needed to raise 2 kg of water by 10 °C (c = 4200 J/kg °C) is …",
+    "84,000 J",
+    "8,400 J",
+    "42,000 J",
+    "840 J"
+   ],
+   [
+    "Physics: The latent heat of fusion of ice is about …",
+    "80 cal/g",
+    "540 cal/g",
+    "1 cal/g",
+    "4.2 cal/g"
+   ],
+   [
+    "Physics: Absolute zero is about …",
+    "−273 °C",
+    "0 °C",
+    "−100 °C",
+    "−373 °C"
+   ],
+   [
+    "Physics: Evaporation causes …",
+    "Cooling",
+    "Heating",
+    "No change in temperature",
+    "Melting"
+   ],
+   [
+    "Physics: Snell's law of refraction is …",
+    "n₁ sin i = n₂ sin r",
+    "n₁ cos i = n₂ cos r",
+    "i = r",
+    "sin i + sin r = 1"
+   ],
+   [
+    "Physics: A rainbow forms because of dispersion, refraction and … of sunlight in raindrops.",
+    "Total internal reflection",
+    "Scattering",
+    "Absorption",
+    "Diffraction only"
+   ],
+   [
+    "Physics: A convex mirror always forms an image that is …",
+    "Virtual, erect and diminished",
+    "Real and inverted",
+    "Real and magnified",
+    "Virtual and magnified"
+   ],
+   [
+    "Chemistry: BaCl₂ + Na₂SO₄ → BaSO₄ + 2NaCl is a …",
+    "Double displacement reaction",
+    "Combination reaction",
+    "Decomposition reaction",
+    "Combustion reaction"
+   ],
+   [
+    "Chemistry: Fe + CuSO₄ → FeSO₄ + Cu is a …",
+    "Displacement reaction",
+    "Decomposition reaction",
+    "Combination reaction",
+    "Neutralisation reaction"
+   ],
+   [
+    "Chemistry: When water is electrolysed, hydrogen and oxygen form in the volume ratio …",
+    "2 : 1",
+    "1 : 2",
+    "1 : 1",
+    "8 : 1"
+   ],
+   [
+    "Chemistry: Phenolphthalein turns … in a basic solution.",
+    "Pink",
+    "Colourless",
+    "Yellow",
+    "Red"
+   ],
+   [
+    "Chemistry: Methyl orange turns … in an acid.",
+    "Red",
+    "Yellow",
+    "Pink",
+    "Blue"
+   ],
+   [
+    "Chemistry: The chemical formula of bleaching powder is …",
+    "CaOCl₂",
+    "CaCO₃",
+    "CaSO₄",
+    "NaOCl₂"
+   ],
+   [
+    "Chemistry: The chemical formula of washing soda is …",
+    "Na₂CO₃·10H₂O",
+    "NaHCO₃",
+    "Na₂SO₄",
+    "NaOH"
+   ],
+   [
+    "Chemistry: Blue vitriol (copper sulphate crystals) has how many water molecules per formula unit?",
+    "5",
+    "10",
+    "2",
+    "7"
+   ],
+   [
+    "Chemistry: The chlor-alkali process gives NaOH, Cl₂ and …",
+    "H₂",
+    "O₂",
+    "CO₂",
+    "N₂"
+   ],
+   [
+    "Chemistry: Which oxide is amphoteric (reacts with both acids and bases)?",
+    "Aluminium oxide",
+    "Sodium oxide",
+    "Carbon dioxide",
+    "Calcium oxide"
+   ],
+   [
+    "Chemistry: Brass is an alloy of copper and …",
+    "Zinc",
+    "Tin",
+    "Lead",
+    "Iron"
+   ],
+   [
+    "Chemistry: Bronze is an alloy of copper and …",
+    "Tin",
+    "Zinc",
+    "Nickel",
+    "Aluminium"
+   ],
+   [
+    "Chemistry: Which non-metal is a liquid at room temperature?",
+    "Bromine",
+    "Mercury",
+    "Iodine",
+    "Chlorine"
+   ],
+   [
+    "Chemistry: Heating a carbonate ore in limited air is called …",
+    "Calcination",
+    "Roasting",
+    "Smelting",
+    "Refining"
+   ],
+   [
+    "Chemistry: Heating a sulphide ore in excess air is called …",
+    "Roasting",
+    "Calcination",
+    "Electrolysis",
+    "Distillation"
+   ],
+   [
+    "Chemistry: Ethanol is oxidised to ethanoic acid by …",
+    "Alkaline KMnO₄",
+    "Water",
+    "Sodium chloride",
+    "Nitrogen"
+   ],
+   [
+    "Chemistry: An acid reacting with an alcohol to form a sweet-smelling ester is called …",
+    "Esterification",
+    "Saponification",
+    "Hydrogenation",
+    "Combustion"
+   ],
+   [
+    "Chemistry: An ester reacting with NaOH to form soap is called …",
+    "Saponification",
+    "Esterification",
+    "Oxidation",
+    "Polymerisation"
+   ],
+   [
+    "Chemistry: How many isomers does butane (C₄H₁₀) have?",
+    "2",
+    "1",
+    "3",
+    "4"
+   ],
+   [
+    "Chemistry: Successive members of a homologous series differ by …",
+    "CH₂",
+    "CH₄",
+    "C₂H₂",
+    "H₂"
+   ],
+   [
+    "Chemistry: The functional group of carboxylic acids is …",
+    "−COOH",
+    "−OH",
+    "−CHO",
+    "−CO−"
+   ],
+   [
+    "Chemistry: The ability of carbon to form long chains with itself is called …",
+    "Catenation",
+    "Tetravalency",
+    "Isomerism",
+    "Allotropy"
+   ],
+   [
+    "Chemistry: Which allotrope of carbon conducts electricity?",
+    "Graphite",
+    "Diamond",
+    "Coal",
+    "Charcoal powder only"
+   ],
+   [
+    "Chemistry: Mendeleev arranged elements in increasing order of …",
+    "Atomic mass",
+    "Atomic number",
+    "Density",
+    "Valency only"
+   ],
+   [
+    "Chemistry: How many groups are there in the modern periodic table?",
+    "18",
+    "7",
+    "8",
+    "16"
+   ],
+   [
+    "Chemistry: Across a period (left to right), atomic size …",
+    "Decreases",
+    "Increases",
+    "Stays the same",
+    "First doubles then halves"
+   ],
+   [
+    "Chemistry: Avogadro's number is …",
+    "6.022 × 10²³",
+    "6.022 × 10²²",
+    "3 × 10⁸",
+    "1.6 × 10⁻¹⁹"
+   ],
+   [
+    "Chemistry: Ionic compounds like NaCl conduct electricity …",
+    "When molten or dissolved in water",
+    "As solids",
+    "Never",
+    "Only when frozen"
+   ],
+   [
+    "Chemistry: Rancidity of oily food can be slowed by …",
+    "Adding antioxidants or flushing packets with nitrogen",
+    "Adding water",
+    "Keeping it in sunlight",
+    "Adding salt only"
+   ],
+   [
+    "Chemistry: Döbereiner grouped elements in sets of three called …",
+    "Triads",
+    "Octaves",
+    "Periods",
+    "Blocks"
+   ],
+   [
+    "Biology: The opening and closing of stomata is controlled by …",
+    "Guard cells",
+    "Root hairs",
+    "Xylem",
+    "Chloroplasts"
+   ],
+   [
+    "Biology: Bile is made in the liver and stored in the …",
+    "Gall bladder",
+    "Pancreas",
+    "Stomach",
+    "Small intestine"
+   ],
+   [
+    "Biology: Bile helps in the digestion of …",
+    "Fats (by emulsifying them)",
+    "Proteins",
+    "Starch",
+    "Vitamins"
+   ],
+   [
+    "Biology: Digested food is absorbed in the small intestine by finger-like …",
+    "Villi",
+    "Alveoli",
+    "Nephrons",
+    "Neurons"
+   ],
+   [
+    "Biology: During heavy exercise, our muscles make … in anaerobic respiration, causing cramps.",
+    "Lactic acid",
+    "Ethanol",
+    "Glucose",
+    "Urea"
+   ],
+   [
+    "Biology: Yeast respires without oxygen to make ethanol and …",
+    "Carbon dioxide",
+    "Oxygen",
+    "Lactic acid",
+    "Water only"
+   ],
+   [
+    "Biology: Blood pressure is measured with a …",
+    "Sphygmomanometer",
+    "Thermometer",
+    "Stethoscope",
+    "Barometer"
+   ],
+   [
+    "Biology: An artificial kidney does …",
+    "Haemodialysis",
+    "Photosynthesis",
+    "Transpiration",
+    "Digestion"
+   ],
+   [
+    "Biology: Urea is formed in the …",
+    "Liver",
+    "Kidney",
+    "Heart",
+    "Lungs"
+   ],
+   [
+    "Biology: Reflex actions are controlled by the …",
+    "Spinal cord",
+    "Cerebrum",
+    "Heart",
+    "Stomach"
+   ],
+   [
+    "Biology: Which part of the brain keeps the body's balance and posture?",
+    "Cerebellum",
+    "Cerebrum",
+    "Medulla",
+    "Hypothalamus"
+   ],
+   [
+    "Biology: Which plant hormone makes a shoot bend towards light?",
+    "Auxin",
+    "Ethylene",
+    "Abscisic acid",
+    "Cytokinin"
+   ],
+   [
+    "Biology: Which hormone prepares the body for 'fight or flight'?",
+    "Adrenaline",
+    "Insulin",
+    "Thyroxine",
+    "Growth hormone"
+   ],
+   [
+    "Biology: Lack of growth hormone in childhood causes …",
+    "Dwarfism",
+    "Goitre",
+    "Diabetes",
+    "Scurvy"
+   ],
+   [
+    "Biology: In humans, fertilisation takes place in the …",
+    "Fallopian tube (oviduct)",
+    "Uterus",
+    "Ovary",
+    "Vagina"
+   ],
+   [
+    "Biology: The developing embryo gets nutrition from the mother through the …",
+    "Placenta",
+    "Ovary",
+    "Fallopian tube",
+    "Umbilical cord only, from the stomach"
+   ],
+   [
+    "Biology: Amoeba reproduces by …",
+    "Binary fission",
+    "Budding",
+    "Spore formation",
+    "Fragmentation"
+   ],
+   [
+    "Biology: Planaria can grow a whole body from a cut piece. This is …",
+    "Regeneration",
+    "Budding",
+    "Binary fission",
+    "Pollination"
+   ],
+   [
+    "Biology: Bread mould (Rhizopus) reproduces by …",
+    "Spores",
+    "Seeds",
+    "Budding",
+    "Binary fission"
+   ],
+   [
+    "Biology: New plants grow from the leaf edges of …",
+    "Bryophyllum",
+    "Rose",
+    "Mango",
+    "Wheat"
+   ],
+   [
+    "Biology: The transfer of pollen from the anther to the stigma is called …",
+    "Pollination",
+    "Fertilisation",
+    "Germination",
+    "Transpiration"
+   ],
+   [
+    "Biology: In Mendel's monohybrid cross, the F2 phenotypic ratio is …",
+    "3 : 1",
+    "1 : 2 : 1",
+    "9 : 3 : 3 : 1",
+    "1 : 1"
+   ],
+   [
+    "Biology: In Mendel's dihybrid cross, the F2 phenotypic ratio is …",
+    "9 : 3 : 3 : 1",
+    "3 : 1",
+    "1 : 2 : 1",
+    "1 : 1 : 1 : 1"
+   ],
+   [
+    "Biology: The forelimbs of a frog, a bird and a human are …",
+    "Homologous organs",
+    "Analogous organs",
+    "Vestigial organs",
+    "Not related at all"
+   ],
+   [
+    "Biology: The wings of a bird and an insect are …",
+    "Analogous organs",
+    "Homologous organs",
+    "Vestigial organs",
+    "The same structure"
+   ],
+   [
+    "Biology: The ozone layer is being damaged mainly by …",
+    "CFCs (chlorofluorocarbons)",
+    "Oxygen",
+    "Nitrogen",
+    "Water vapour"
+   ],
+   [
+    "Biology: About how much energy passes from one trophic level to the next?",
+    "10%",
+    "50%",
+    "90%",
+    "1%"
+   ],
+   [
+    "Biology: Harmful chemicals building up in higher levels of a food chain is called …",
+    "Biological magnification",
+    "Photosynthesis",
+    "Decomposition",
+    "Eutrophication only"
+   ],
+   [
+    "Biology: Bacteria and fungi that break down dead matter are …",
+    "Decomposers",
+    "Producers",
+    "Primary consumers",
+    "Predators"
+   ],
+   [
+    "Biology: Which blood vessels carry blood from the lungs to the heart?",
+    "Pulmonary veins",
+    "Pulmonary arteries",
+    "Aorta",
+    "Vena cava"
    ]
+  ],
+  "levels": [
+   0,
+   45
   ]
  }
 ]

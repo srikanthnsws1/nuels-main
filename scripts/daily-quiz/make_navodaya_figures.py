@@ -7,8 +7,10 @@ The JNVST Mental Ability Test is entirely non-verbal. Following its syllabus:
     NAV-MAT2  Mirror Image · Water Image · Embedded Figure
 Every question is built from rules (reflections, rotations, counts), so the correct answer is right by
 construction and the three wrong options are always visibly different. Output is deterministic (fixed
-seed), so re-running gives the same file. Banks are append-only once uploaded: to add more questions,
-raise the counts below and keep the seed, so the existing questions come out first and unchanged.
+seed), so re-running gives the same file. Banks are append-only once uploaded (papers store question
+indexes): never change the level-1 code in main(). Harder questions are added as new levels after the
+existing ones (level2_mat1 / level2_mat2, with their own random seed), and each bank lists where every
+level starts in "levels".
 """
 import json
 import math
@@ -255,6 +257,137 @@ def embedded_questions(rng, count):
     return out
 
 
+# ---------------- level 2 (harder) ----------------
+MOTIFS2 = [
+    f'<rect x="15" y="15" width="50" height="14" fill="{INK}"/><circle cx="70" cy="70" r="10" fill="{INK}"/><line x1="20" y1="50" x2="20" y2="85" stroke="{INK}" stroke-width="5" stroke-linecap="round"/>',
+    f'<polyline points="15,80 40,20 60,60 85,30" fill="none" stroke="{INK}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="80" cy="80" r="6" fill="{INK}"/>',
+    f'<polygon points="20,80 50,80 20,40" fill="{INK}"/><rect x="60" y="20" width="20" height="20" fill="none" stroke="{INK}" stroke-width="4"/>',
+    f'<rect x="20" y="20" width="12" height="60" fill="{INK}"/><rect x="45" y="60" width="40" height="12" fill="{INK}"/><circle cx="70" cy="30" r="7" fill="none" stroke="{INK}" stroke-width="4"/>',
+]
+
+
+def pick_wrong(ans, cands, same=lambda a, b: a == b, ok=lambda c: True):
+    wrong = []
+    for c in cands:
+        if ok(c) and not same(c, ans) and all(not same(c, w) for w in wrong):
+            wrong.append(c)
+        if len(wrong) == 3:
+            return wrong
+    raise ValueError(f"not enough wrong options for {ans}")
+
+
+def ring_two(a, b):
+    xa, ya = RING[a % 8]
+    xb, yb = RING[b % 8]
+    return f'<rect x="20" y="20" width="60" height="60" fill="none" stroke="{INK}" stroke-width="3"/><circle cx="{xa}" cy="{ya}" r="9" fill="{INK}"/><circle cx="{xb}" cy="{yb}" r="8" fill="#fff" stroke="{INK}" stroke-width="4"/>'
+
+
+def level2_mat1():
+    out = []
+    series = "Figure series: which figure comes next?"
+    # patterns: the old motifs with a different missing quarter, and new motifs
+    for m, motif in enumerate(MOTIFS):
+        for style in ("mirror", "turn"):
+            out.append(pattern_question(motif, style, (m + (style == "turn") * 2 + 1) % 4))
+    for m, motif in enumerate(MOTIFS2):
+        for style in ("mirror", "turn"):
+            out.append(pattern_question(motif, style, (m * 3 + (style == "turn")) % 4))
+    # arrow turning by two different steps in turn
+    for start, s1, s2 in [(0, 45, 90), (90, 90, 45), (0, 45, -90), (180, 135, -45), (0, 30, 90)]:
+        angles = [start, start + s1, start + s1 + s2, start + 2 * s1 + s2]
+        ans = start + 2 * s1 + 2 * s2
+        wrong = pick_wrong(ans, [ans + s1, angles[-1] + s1, ans - s2, ans + 90, ans + 180, ans + 45], lambda a, b: a % 360 == b % 360)
+        out.append({"q": series, "fig": frames([arrow(a) for a in angles]), "a": [svg(arrow(ans)), *[svg(arrow(w)) for w in wrong]]})
+    # dot jumping 1, 2, 3, 4 places round the square
+    for start, d in [(0, 1), (2, 1), (5, -1), (1, -1)]:
+        pos = [start, start + d, start + 3 * d, start + 6 * d]
+        ans = start + 10 * d
+        wrong = pick_wrong(ans, [pos[-1] + 3 * d, ans + 1, ans + 4, ans - 2], lambda a, b: a % 8 == b % 8)
+        out.append({"q": series, "fig": frames([ring_dot(p) for p in pos]), "a": [svg(ring_dot(ans)), *[svg(ring_dot(w)) for w in wrong]]})
+    # two dots moving round the square at different speeds
+    for a0, d1, b0, d2 in [(0, 1, 5, -1), (0, 2, 5, 1), (7, -1, 2, 2), (1, 3, 6, -1)]:
+        cells = [(a0 + i * d1, b0 + i * d2) for i in range(5)]
+        assert all(a % 8 != b % 8 for a, b in cells), (a0, d1, b0, d2)
+        ans = cells[4]
+        same = lambda x, y: (x[0] % 8, x[1] % 8) == (y[0] % 8, y[1] % 8)
+        wrong = pick_wrong(ans, [(ans[1], ans[0]), (ans[0] + d1, ans[1]), (ans[0], ans[1] + d2), (ans[0] - d1, ans[1] - d2), (ans[0] + 4, ans[1])], same, lambda c: c[0] % 8 != c[1] % 8)
+        out.append({"q": series, "fig": frames([ring_two(*c) for c in cells[:4]]), "a": [svg(ring_two(*ans)), *[svg(ring_two(*w)) for w in wrong]]})
+    # fewer sides each time
+    for n in (8, 9):
+        cells = [polygon(n - i) for i in range(4)]
+        k = n - 4
+        out.append({"q": series, "fig": frames(cells), "a": [svg(polygon(k)), svg(polygon(k + 1)), svg(polygon(k - 1)), svg(polygon(k + 2))]})
+    # dots: up by two, down by one, down by two
+    out.append({"q": series, "fig": frames([dots(n) for n in (1, 3, 5, 7)]), "a": [svg(dots(9)), svg(dots(8)), svg(dots(7)), svg(dots(6))]})
+    out.append({"q": series, "fig": frames([dots(n) for n in (9, 8, 7, 6)]), "a": [svg(dots(5)), svg(dots(4)), svg(dots(6)), svg(dots(7))]})
+    out.append({"q": series, "fig": frames([dots(n) for n in (9, 7, 5, 3)]), "a": [svg(dots(1)), svg(dots(2)), svg(dots(3)), svg(dots(4))]})
+    # circle with a missing slice
+    for a0, sweep, others in [(90, 90, (45, 135, 180)), (-90, 150, (90, 120, 210)), (45, 240, (180, 270, 120)), (120, 30, (60, 45, 90))]:
+        rest = sector_path(a0 + sweep, 360 - sweep)
+        fig = svg(f'<path d="{rest}" fill="{INK}" stroke="{INK}" stroke-width="2"/><path d="{sector_path(a0, sweep)}" fill="#f1f5f9" stroke="{FRAME}" stroke-width="2" stroke-dasharray="5 4"/>', 100, 100)
+        piece = lambda s, a0=a0: svg(f'<path d="{sector_path(a0, s)}" fill="{INK}" stroke="{INK}" stroke-width="2"/>')
+        out.append({"q": "Geometrical figure completion: which piece completes the circle?", "fig": fig, "a": [piece(sweep), *[piece(s) for s in others]]})
+    # square with a missing corner triangle
+    tris = {
+        "tl": (lambda s: f"15,15 {15 + s},15 15,{15 + s}", lambda s: f"{15 + s},15 {15 + s},{15 + s} 15,{15 + s}"),
+        "tr": (lambda s: f"{85 - s},15 85,15 85,{15 + s}", lambda s: f"{85 - s},15 {85 - s},{15 + s} 85,{15 + s}"),
+        "br": (lambda s: f"85,{85 - s} 85,85 {85 - s},85", lambda s: f"85,{85 - s} {85 - s},{85 - s} {85 - s},85"),
+    }
+    for k, corner in [(45, "tl"), (25, "tr"), (50, "br")]:
+        tri, flipped = tris[corner]
+        fig = svg(f'<rect x="15" y="15" width="70" height="70" fill="{INK}"/><polygon points="{tri(k)}" fill="#f1f5f9" stroke="{FRAME}" stroke-width="2" stroke-dasharray="5 4"/>')
+        opt = lambda pts: svg(f'<polygon points="{pts}" fill="{INK}"/>')
+        other = 20 if k > 35 else 55
+        out.append({"q": "Geometrical figure completion: which piece completes the square?", "fig": fig, "a": [opt(tri(k)), opt(tri(other)), opt(flipped(k)), svg(f'<rect x="{50 - k // 2}" y="{50 - k // 2}" width="{k}" height="{k}" fill="{INK}"/>')]})
+    return out
+
+
+def motif_image_questions(kind):
+    out = []
+    for motif in MOTIFS + MOTIFS2:
+        if kind == "mirror":
+            fig = svg(motif + f'<line x1="94" y1="6" x2="94" y2="94" stroke="{FRAME}" stroke-width="3" stroke-dasharray="6 4"/>')
+            q, order = "Mirror image: a mirror is placed on the dotted line. Which is the mirror image?", ["h", "v", "hv", "same"]
+        else:
+            fig = svg(motif + f'<line x1="6" y1="94" x2="94" y2="94" stroke="#38bdf8" stroke-width="4" stroke-dasharray="6 4"/>')
+            q, order = "Water image: water is below the dotted line. Which is the water image?", ["v", "h", "hv", "same"]
+        out.append({"q": q, "fig": fig, "a": [svg(g(motif, REFLECT[o])) for o in order]})
+    return out
+
+
+def level2_mat2(rng, old_words):
+    chars = "FGJLPQR245679"
+    words = []
+    while len(words) < 16:
+        w = "".join(rng.choice(chars) for _ in range(rng.choice((4, 5))))
+        if w not in old_words and w not in words and len(set(w)) == len(w):
+            words.append(w)
+    out = mirror_questions(words[:8], "mirror") + mirror_questions(words[8:], "water")
+    out += motif_image_questions("mirror") + motif_image_questions("water")
+    # embedded: four shapes drawn together, one of them hidden
+    names = list(SHAPES)
+    seen = set()
+    while len(out) < 16 + 20 + 8:
+        inside = rng.sample(names, 4)
+        key = tuple(sorted(inside))
+        if key in seen:
+            continue
+        seen.add(key)
+        sizes = [42, 33, 24, 15]
+        pick = rng.randrange(4)
+        fig = svg("".join(SHAPES[n](r) for n, r in zip(inside, sizes)))
+        wrong = rng.sample([n for n in names if n not in inside], 3)
+        out.append({"q": "Embedded figure: which figure is hidden in the figure?", "fig": fig, "a": [svg(SHAPES[inside[pick]](sizes[pick])), *[svg(SHAPES[n](sizes[pick])) for n in wrong]]})
+    return out
+
+
+def add_level(bank, extra):
+    old = {(q["q"], q["fig"]) for q in bank}
+    new = [q for q in extra if (q["q"], q["fig"]) not in old]
+    assert len({(q["q"], q["fig"]) for q in new}) == len(new), "duplicate level-2 figure"
+    return bank + new, [0, len(bank)]
+
+
 def main():
     rng = random.Random(20261113)
     patterns = []
@@ -269,10 +402,14 @@ def main():
     mat2 = mirror_questions(mirror_words, "mirror") + mirror_questions(water_words, "water") + embedded_questions(rng, 10)
     rng.shuffle(mat2)
 
+    # level 2: harder figures, appended after level 1 (never reshuffle the questions above)
+    mat1, levels1 = add_level(mat1, level2_mat1())
+    mat2, levels2 = add_level(mat2, level2_mat2(random.Random(20261220), set(mirror_words + water_words)))
+
     for bank in (mat1, mat2):
         for q in bank:
             assert len(set(q["a"])) == 4, q["q"]
-    out = [{"id": "NAV-MAT1", "questions": mat1}, {"id": "NAV-MAT2", "questions": mat2}]
+    out = [{"id": "NAV-MAT1", "questions": mat1, "levels": levels1}, {"id": "NAV-MAT2", "questions": mat2, "levels": levels2}]
     path = os.path.join(HERE, "banks-navodaya-figures.json")
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"NAV-MAT1: {len(mat1)} questions, NAV-MAT2: {len(mat2)} questions -> {path}")

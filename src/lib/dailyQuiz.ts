@@ -24,7 +24,8 @@ export type QuizQuestion = { q: string; o: string[]; f?: string; qt?: string; ot
 export type PetEntry = { run1600?: number; run100?: number; jump?: number; runStatus?: Practice; jumpStatus?: Practice };
 /** Why the right answer is right (English / Telugu): released with the answer after submitting. */
 export type Explanation = { e?: string; et?: string };
-export type QuizBank = { id: string; title?: string; questions: QuizQuestion[] };
+/** levels: where each difficulty level starts (question indexes, ascending, from 0); questions are appended level by level. */
+export type QuizBank = { id: string; title?: string; questions: QuizQuestion[]; levels?: number[] };
 export type Answers = Record<string, (number | null)[]>;
 
 export type DailyAttempt = {
@@ -108,23 +109,42 @@ function seeded(text: string) {
   };
 }
 
+/** Wrong or skipped questions that come back each day per section, at most (the rest are new). */
+export const REVIEW_PER_SECTION = 2;
+/** A wrong answer comes back no sooner than this many days later (unless there's nothing else to ask). */
+export const REVIEW_AFTER_DAYS = 2;
+
+/** Difficulty level (0 = first) of question n in a bank. */
+export const levelOf = (bank: Pick<QuizBank, "levels">, n: number) => (bank.levels ?? [0]).filter((start) => n >= start).length - 1;
+
 /**
- * Five questions per bank: never-seen questions first, then the ones seen longest ago,
- * shuffled by a seed unique to this learner and day. So no two learners share a paper and
- * a learner doesn't see a question again until they've been through the whole bank.
+ * The day's questions for each section, so a question answered correctly isn't asked again while there are others:
+ *  1. up to REVIEW_PER_SECTION questions answered wrongly or skipped (at least REVIEW_AFTER_DAYS ago, oldest first);
+ *  2. never-seen questions, easier levels first (shuffled within a level by a seed unique to this learner and day,
+ *     so no two learners share a paper); a learner moves to the next level once a level has been seen;
+ *  3. if those run out: the other wrong / skipped ones, then the questions answered correctly longest ago.
  */
 export function choosePicks(uid: string, day: number, group: string, banks: Record<string, QuizBank>, history: DailyAttempt[]) {
   const rand = seeded(`${uid}:${day}`);
+  const per = perSectionFor(group);
   const picks: Record<string, number[]> = {};
+  const past = [...history].filter((a) => a.day !== day).sort((a, b) => a.day - b.day);
   for (const [id, bank] of Object.entries(banks)) {
-    const lastSeen = new Map<number, number>();
-    for (const a of history) for (const n of a.picks[id] ?? []) lastSeen.set(n, Math.max(lastSeen.get(n) ?? -1, a.day));
-    picks[id] = bank.questions
-      .map((_, n) => ({ n, seen: lastSeen.get(n) ?? -1, r: rand() }))
-      .sort((a, b) => a.seen - b.seen || a.r - b.r)
-      .slice(0, perSectionFor(group))
-      .map((x) => x.n)
-      .sort((a, b) => a - b);
+    // The latest result for each question asked before: right, or not (wrong, skipped or not yet checked).
+    const last = new Map<number, { day: number; right: boolean }>();
+    for (const a of past)
+      (a.picks[id] ?? []).forEach((n, i) => {
+        const yours = a.answers?.[id]?.[i];
+        const right = yours !== null && yours !== undefined && a.correct?.[id]?.[i] === yours;
+        last.set(n, { day: a.day, right });
+      });
+    const all = bank.questions.map((_, n) => ({ n, r: rand(), level: levelOf(bank, n), seen: last.get(n) }));
+    const fresh = all.filter((q) => !q.seen).sort((a, b) => a.level - b.level || a.r - b.r);
+    const wrong = all.filter((q) => q.seen && !q.seen.right).sort((a, b) => a.seen!.day - b.seen!.day || a.r - b.r);
+    const right = all.filter((q) => q.seen?.right).sort((a, b) => a.seen!.day - b.seen!.day || a.r - b.r);
+    const due = wrong.filter((q) => day - q.seen!.day >= REVIEW_AFTER_DAYS).slice(0, REVIEW_PER_SECTION);
+    const chosen = [...due, ...fresh, ...wrong.filter((q) => !due.includes(q)), ...right].slice(0, per);
+    picks[id] = chosen.map((x) => x.n).sort((a, b) => a - b);
   }
   return picks;
 }

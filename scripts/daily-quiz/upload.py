@@ -13,7 +13,7 @@ uploads. Papers store question positions, so banks are append-only: add new ques
 The script refuses to upload if an existing question was changed, removed or moved (unless --force).
 
 Writes:
-    quizBanks/{id}             title + questions (no answers), readable by signed-in users
+    quizBanks/{id}             title + questions (no answers) + levels (where each harder level starts), readable by signed-in users
     quizKeys/{id}              answers (admins only; the rules use it to check scores)
     quizKeys/{id}/items/{n}    one answer each (+ explanation e / et), released per question after a learner submits
     quizPaperKeys/{group}      the group's sections, questions per section and every answer key on its paper
@@ -170,7 +170,10 @@ def main(argv):
             if e.code != 404:
                 raise
         doc = lambda path, fields: {"update": {"name": f"{root}/{path}", "fields": {k: value(v) for k, v in fields.items()}}}
-        writes.append(doc(f"quizBanks/{bank['id']}", {"title": bank["title"], "questions": questions, "count": len(questions)}))
+        levels = bank.get("levels")
+        if levels:
+            assert levels[0] == 0 and levels == sorted(set(levels)) and levels[-1] < len(questions), f"{bank['id']}: bad levels {levels}"
+        writes.append(doc(f"quizBanks/{bank['id']}", {"title": bank["title"], "questions": questions, "count": len(questions), **({"levels": levels} if levels else {})}))
         writes.append(doc(f"quizKeys/{bank['id']}", {"answers": answers}))
         writes += [doc(f"quizKeys/{bank['id']}/items/{n}", {"a": a, **notes[n]}) for n, a in enumerate(answers)]
         print(f"{bank['id']:8} {bank['title']:46} {len(questions)} questions")
